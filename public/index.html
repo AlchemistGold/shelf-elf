@@ -145,11 +145,35 @@
   #reset-go{background:linear-gradient(180deg,#fde68a,#d97706);color:#2b1608}
   #reset-code{flex:1 1 150px;max-width:220px;text-transform:uppercase}
   #reset-pin{flex:0 1 120px}
+
+  #menu-btn{position:fixed;top:.6rem;left:.6rem;z-index:50;padding:.5rem;border-radius:14px;
+    background:linear-gradient(180deg,#ffd95e,#f0b429);color:#2b1608;box-shadow:0 4px 0 rgba(0,0,0,.45)}
+  #drawer{position:fixed;top:0;left:0;bottom:0;width:min(280px,82vw);z-index:49;padding:4.5rem 1.2rem 1.2rem;
+    background:linear-gradient(180deg,#3a2410,#241505);border-right:6px solid var(--trim);
+    box-shadow:12px 0 32px rgba(0,0,0,.5);text-align:left}
+  .drawer-title{font-size:1.3rem;font-weight:bold;color:var(--trim);margin:0 0 .2rem}
+  .drawer-memory{font-style:italic;opacity:.9;margin:0 0 1.2rem}
+  .drawer-link{display:block;width:100%;text-align:left;margin:.5rem 0;padding:.8rem 1rem;border-radius:14px;
+    background:rgba(255,246,221,.14);color:var(--cream);border:3px solid var(--trim);font-size:1.05rem}
+  .drawer-link:hover{background:var(--trim);color:var(--ink)}
+  .page-title{font-size:clamp(1.8rem,6vw,2.6rem)}
+  .account-card{max-width:680px;margin:1rem auto;background:rgba(0,0,0,.42);border:3px dashed var(--trim);
+    border-radius:16px;padding:1rem 1.2rem;text-align:left}
+  .account-card h2{margin:.2rem 0 .6rem;color:var(--trim)}
+  #hunt-list{margin:0;padding-left:1.2rem;line-height:1.7}
+  #view-account .drawer-link{max-width:680px;margin:1rem auto;text-align:center}
 </style>
 </head>
 <body data-mode="annex">
 <div class="band" aria-hidden="true">SHELF ELF &middot; HACK-MAS</div>
-<main>
+<button type="button" id="menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<nav id="drawer" aria-label="Shelf Elf menu" hidden>
+  <p class="drawer-title">The Annex Register</p>
+  <p class="drawer-memory" id="drawer-memory">Memory: guest</p>
+  <button type="button" class="drawer-link" data-view="hunt">Hunt the shelves</button>
+  <button type="button" class="drawer-link" data-view="account">Account &amp; memory</button>
+</nav>
+<main id="view-hunt">
   <div class="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <h1>Shelf Elf</h1>
   <p class="tagline">Bah, humbug — now stop touching the artifacts. State the book.</p>
@@ -184,20 +208,6 @@
   <div class="warmth" id="warmth" aria-live="polite"></div>
   <p class="elf" id="elf" aria-live="polite">Grumpy Caretaker on duty. What are we hunting? Speak the title or type it. Slowly. I am old, not deaf.</p>
 
-  <div class="account-bar">
-    <span class="row-label" id="account-label">Memory: guest</span>
-    <input id="account-name" autocomplete="username" placeholder="Your name" aria-label="Account name">
-    <input id="account-pin" type="password" autocomplete="current-password" placeholder="PIN" aria-label="Account PIN">
-    <button type="button" id="join" class="icon-btn" aria-label="Join or sign in" title="Join / sign in"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span class="cap">Join</span></button>
-    <button type="button" id="logout" class="icon-btn" aria-label="Log out" title="Log out" hidden><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg><span class="cap">Log out</span></button>
-    <button type="button" id="forgot" class="link-btn">Forgot PIN?</button>
-  </div>
-  <div class="account-bar" id="reset-bar" hidden>
-    <span class="row-label">Reset:</span>
-    <input id="reset-code" autocomplete="off" placeholder="Recovery code" aria-label="Recovery code">
-    <input id="reset-pin" type="password" autocomplete="new-password" placeholder="New PIN" aria-label="New PIN">
-    <button type="button" id="reset-go" class="icon-btn" aria-label="Reset PIN with recovery code" title="Reset PIN"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 4l3 3M14 7l3 3"/></svg><span class="cap">Reset</span></button>
-  </div>
   <form id="hunt-form">
     <label class="sr" for="entry">Book title, or a spine label near you</label>
     <input id="entry" autocomplete="off" placeholder="Book title…">
@@ -228,6 +238,29 @@
   </nav>
   <div class="demo" id="demo" aria-label="Demo shelf"></div>
 </main>
+<main id="view-account" hidden>
+  <h1 class="page-title">Account &amp; memory</h1>
+  <p class="elf" id="account-status">Guest memory. Sign the register and your hunts remember themselves under your name alone.</p>
+  <div class="account-bar">
+    <span class="row-label" id="account-label">Memory: guest</span>
+    <input id="account-name" autocomplete="username" placeholder="Your name" aria-label="Account name">
+    <input id="account-pin" type="password" autocomplete="current-password" placeholder="PIN" aria-label="Account PIN">
+    <button type="button" id="join" class="icon-btn" aria-label="Join or sign in" title="Join / sign in"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span class="cap">Join</span></button>
+    <button type="button" id="logout" class="icon-btn" aria-label="Log out" title="Log out" hidden><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg><span class="cap">Log out</span></button>
+    <button type="button" id="forgot" class="link-btn">Forgot PIN?</button>
+  </div>
+  <div class="account-bar" id="reset-bar" hidden>
+    <span class="row-label">Reset:</span>
+    <input id="reset-code" autocomplete="off" placeholder="Recovery code" aria-label="Recovery code">
+    <input id="reset-pin" type="password" autocomplete="new-password" placeholder="New PIN" aria-label="New PIN">
+    <button type="button" id="reset-go" class="icon-btn" aria-label="Reset PIN with recovery code" title="Reset PIN"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 4l3 3M14 7l3 3"/></svg><span class="cap">Reset</span></button>
+  </div>
+  <section class="account-card" aria-label="Your hunts">
+    <h2>Books you have found</h2>
+    <ul id="hunt-list"><li>Nothing yet. The shelves await.</li></ul>
+  </section>
+  <button type="button" class="drawer-link" data-view="hunt">Back to the hunt</button>
+</main>
 <script>
 const elf=document.getElementById('elf'),warmthEl=document.getElementById('warmth'),
 entry=document.getElementById('entry'),go=document.getElementById('go');
@@ -242,7 +275,7 @@ async function fetchLine(text){
   const url=URL.createObjectURL(await r.blob());
   if(audioCache.size>=60)audioCache.delete(audioCache.keys().next().value);
   audioCache.set(text,url);return url;}
-async function say(text){elf.textContent=text;const seq=++saySeq;
+async function say(text){if(!document.getElementById('view-account').hidden)document.getElementById('account-status').textContent=text;elf.textContent=text;const seq=++saySeq;
   try{const url=await fetchLine(text);
     if(seq!==saySeq)return; // a newer line superseded this one; do not talk over it
     if(!voiceAudio)voiceAudio=new Audio();
@@ -323,7 +356,11 @@ document.getElementById('speak').addEventListener('click',async e=>{
 function account(){try{return localStorage.getItem('shelfElfAccount')||'';}catch{return '';}}
 function showAccount(){const a=account();document.getElementById('account-label').textContent='Memory: '+(a||'guest');
   document.getElementById('join').querySelector('.cap').textContent=a?'Switch':'Join';
-  document.getElementById('logout').hidden=!a;}
+  document.getElementById('logout').hidden=!a;
+  document.getElementById('drawer-memory').textContent='Memory: '+(a||'guest');
+  document.getElementById('account-status').textContent=a
+    ?('Signed in as '+a+'. Recall searches your memory alone; your hunts are remembered under your name.')
+    :'Guest memory. Sign the register and your hunts remember themselves under your name alone.';}
 showAccount();
 document.getElementById('join').addEventListener('click',async()=>{
   const name=document.getElementById('account-name').value.trim();
@@ -332,7 +369,7 @@ document.getElementById('join').addEventListener('click',async()=>{
   const r=await post('/api/account',{name,pin});
   if(r.ok){try{localStorage.setItem('shelfElfAccount',r.account);}catch{}
     document.getElementById('account-pin').value='';showAccount();
-    if(r.recoveryCode){elf.textContent='Registered, '+name+'. Write this recovery code down — it is shown once, and it is the only way back if you forget your PIN: '+r.recoveryCode;}
+    if(r.recoveryCode){document.getElementById('account-status').textContent='Registered, '+name+'. Write this recovery code down — it is shown once, and it is the only way back if you forget your PIN: '+r.recoveryCode;}
     else say('Welcome back, '+name+'. Your memory is where you left it. Mind the artifacts.');}
   else say(r.error||'The register refuses. Try again.');
 });
@@ -352,9 +389,27 @@ document.getElementById('reset-go').addEventListener('click',async()=>{
   const r=await post('/api/account/reset',{name,code,newPin});
   if(r.ok){try{localStorage.setItem('shelfElfAccount',r.account);}catch{}
     document.getElementById('reset-bar').hidden=true;showAccount();
-    elf.textContent='PIN reset, '+name+'. New recovery code, shown once — write it down: '+r.recoveryCode;}
+    document.getElementById('account-status').textContent='PIN reset, '+name+'. New recovery code, shown once — write it down: '+r.recoveryCode;}
   else say(r.error||'The register refuses.');
 });
+const drawer=document.getElementById('drawer'),menuBtn=document.getElementById('menu-btn');
+function setDrawer(open){drawer.hidden=!open;menuBtn.setAttribute('aria-expanded',String(open));
+  menuBtn.setAttribute('aria-label',open?'Close menu':'Open menu');}
+menuBtn.addEventListener('click',()=>setDrawer(drawer.hidden));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')setDrawer(false);});
+async function showView(view){
+  document.getElementById('view-hunt').hidden=view!=='hunt';
+  document.getElementById('view-account').hidden=view!=='account';
+  setDrawer(false);window.scrollTo(0,0);
+  if(view==='account'){
+    try{const m=await (await fetch('/api/memory')).json();
+      const mine=(m.hunts||[]).filter(h=>(h.account||'')===account()).slice(-12).reverse();
+      document.getElementById('hunt-list').innerHTML=mine.length
+        ?mine.map(h=>'<li>'+String(h.title||'Unknown').replace(/</g,'&lt;')+' — Dewey '+h.dewey+'</li>').join('')
+        :'<li>Nothing yet. The shelves await.</li>';}catch{}
+  }
+}
+document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
 document.getElementById('recall').addEventListener('click',async()=>{
   const text=targetTitle||entry.value.trim();
   if(!text){say('Recall what? Knock with a title first, then ask my memory.');return;}
