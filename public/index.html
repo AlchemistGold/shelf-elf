@@ -186,15 +186,34 @@ entry=document.getElementById('entry'),go=document.getElementById('go');
 let target=null,targetTitle=null;
 let voiceAudio=null,saySeq=0;
 function browserSay(text){if('speechSynthesis' in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(text));}}
+const audioCache=new Map();
+async function fetchLine(text){
+  if(audioCache.has(text))return audioCache.get(text);
+  const r=await fetch('/api/speak',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text})});
+  if(!r.ok)throw new Error('speak '+r.status);
+  const url=URL.createObjectURL(await r.blob());
+  if(audioCache.size>=60)audioCache.delete(audioCache.keys().next().value);
+  audioCache.set(text,url);return url;}
 async function say(text){elf.textContent=text;const seq=++saySeq;
-  try{const r=await fetch('/api/speak',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text})});
-    if(!r.ok)throw new Error('speak '+r.status);
-    const blob=await r.blob();
+  try{const url=await fetchLine(text);
     if(seq!==saySeq)return; // a newer line superseded this one; do not talk over it
     if(!voiceAudio)voiceAudio=new Audio();
-    voiceAudio.pause();voiceAudio.src=URL.createObjectURL(blob);
+    voiceAudio.pause();voiceAudio.src=url;
     await voiceAudio.play();}
   catch{if(seq===saySeq)browserSay(text);}}
+// Keep the Sprite awake while the page is open so lines do not pay wake-up
+// latency; it sleeps again on its own once the page closes.
+setInterval(()=>{if(!document.hidden)fetch('/api/demo-shelf').catch(()=>{});},20000);
+// Prefetch the lines he says over and over, one at a time, in the background.
+(async()=>{const lines=[
+ 'Annex Artifact sweater. I shall pretend this is dignified.',
+ 'Overload sweater. I shall pretend this is dignified.',
+ 'Plaid Librarian sweater. I shall pretend this is dignified.',
+ 'Grumpy Caretaker sweater. Finally, a sensible amount of misery.',
+ 'Naughty-List Heist sweater. I shall pretend this is dignified.',
+ 'Sensible Sweater. Large type, no nonsense. The guidance is unchanged.',
+ 'One moment. Consulting the catalogue, since apparently I work here now.'];
+ for(const line of lines){try{await fetchLine(line);}catch{break;}}})();
 async function post(path,body){const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});return r.json();}
 async function resolveTitle(title){
   say('One moment. Consulting the catalogue, since apparently I work here now.');

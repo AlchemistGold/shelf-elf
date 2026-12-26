@@ -1,5 +1,6 @@
 'use strict';
 
+const speakCache = new Map(); // repeated caretaker lines speak instantly
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -140,6 +141,12 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/speak') {
       const { text } = JSON.parse((await readBody(req)).toString('utf8') || '{}');
       if (!text || !String(text).trim()) return sendJson(res, 400, { error: 'text is required' });
+      const line = String(text).slice(0, 1000);
+      const cached = speakCache.get(line);
+      if (cached) {
+        res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': cached.length, 'x-shelf-elf-cache': 'hit' });
+        return res.end(cached);
+      }
       let gateway;
       try {
         gateway = await deepgramGateway();
@@ -149,16 +156,24 @@ const server = http.createServer(async (req, res) => {
       const response = await fetch(`${gateway}/v1/speak?model=${encodeURIComponent(TTS_MODEL)}&encoding=mp3`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text: String(text).slice(0, 1000) }),
+        body: JSON.stringify({ text: line }),
       });
       if (!response.ok) return sendJson(res, 502, { error: `Deepgram speak answered ${response.status}` });
       const audio = Buffer.from(await response.arrayBuffer());
+      if (speakCache.size >= 200) speakCache.delete(speakCache.keys().next().value);
+      speakCache.set(line, audio);
       res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': audio.length });
       return res.end(audio);
     }
     if (req.method === 'POST' && url.pathname === '/api/listen') {
       const audio = await readBody(req);
       if (!audio.length) return sendJson(res, 400, { error: 'audio body is required' });
+      const line = String(text).slice(0, 1000);
+      const cached = speakCache.get(line);
+      if (cached) {
+        res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': cached.length, 'x-shelf-elf-cache': 'hit' });
+        return res.end(cached);
+      }
       let gateway;
       try {
         gateway = await deepgramGateway();
