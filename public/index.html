@@ -458,7 +458,7 @@ document.getElementById('sensible').addEventListener('click',e=>{
 // goes to the Sprite for Dewey parsing. Pipeline follows the scrying
 // prototype lessons: high-resolution rear camera, label-band crop,
 // upscale + threshold, digit whitelist, voting across frames.
-let scanStream=null,scanWorker=null,scanTimer=null,scanVotes=new Map(),lastScanValue=null,lastScanAt=0;
+let scanStream=null,scanWorker=null,scanTimer=null,scanVotes=new Map(),lastScanValue=null,lastScanAt=0,scanPass=0;
 const scanner=document.getElementById('scanner'),scanVideo=document.getElementById('scan-video'),
 scanStatus=document.getElementById('scan-status');
 function loadTesseract(){return new Promise((resolve,reject)=>{
@@ -481,8 +481,16 @@ async function scanFrame(){
     const g=0.299*img.data[i]+0.587*img.data[i+1]+0.114*img.data[i+2];
     grays[j]=g;if(g<lo)lo=g;if(g>hi)hi=g;}
   const span=Math.max(1,hi-lo);
+  // Alternate preprocessing per pass: contrast stretch, then hard
+  // binarize. Auto-invert dark bands — many spine labels are pale text
+  // on a dark spine, and Tesseract reads dark-on-light far better.
+  scanPass++;
+  let mean=0;for(let j=0;j<grays.length;j++)mean+=grays[j];mean/=grays.length;
+  const invert=mean<110,binarize=scanPass%2===0;
   for(let i=0,j=0;i<img.data.length;i+=4,j++){
-    const v=Math.max(0,Math.min(255,(grays[j]-lo)*255/span));
+    let v=Math.max(0,Math.min(255,(grays[j]-lo)*255/span));
+    if(invert)v=255-v;
+    if(binarize)v=v>140?255:0;
     img.data[i]=img.data[i+1]=img.data[i+2]=v;}
   ctx.putImageData(img,0,0);
   try{
@@ -502,7 +510,7 @@ async function scanFrame(){
       if(document.body.classList.contains('found'))stopScan();
     }
   }catch{/* a bad frame is not a verdict; keep scanning */}
-  if(scanStream)scanTimer=setTimeout(scanFrame,900);
+  if(scanStream)scanTimer=setTimeout(scanFrame,450);
 }
 function stopScan(){
   if(scanTimer)clearTimeout(scanTimer);scanTimer=null;
