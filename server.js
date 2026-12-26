@@ -3,7 +3,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseDewey, formatDewey, warmth, shelvingNote, CARETAKER_LINES } = require('./lib');
+const { parseDewey, formatDewey, warmth, shelvingNote, parseScanText, CARETAKER_LINES } = require('./lib');
 const { DEMO_SHELF, findInDemo } = require('./catalog');
 
 const PORT = Number(process.env.PORT || 8080);
@@ -125,6 +125,10 @@ const server = http.createServer(async (req, res) => {
       const result = warmth(targetDewey, hereDewey);
       const line = `${CARETAKER_LINES.hunt[result.band]} ${CARETAKER_LINES.direction[result.direction]}`;
       return sendJson(res, 200, { ...result, line });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/scan') {
+      const { text } = JSON.parse((await readBody(req)).toString('utf8') || '{}');
+      return sendJson(res, 200, { candidates: parseScanText(text) });
     }
     if (req.method === 'POST' && url.pathname === '/api/memory/hunt') {
       const hunt = JSON.parse((await readBody(req)).toString('utf8') || '{}');

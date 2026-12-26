@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { parseDewey, formatDewey, warmth, shelvingNote } = require('../lib');
+const { parseDewey, formatDewey, warmth, shelvingNote, parseScanText } = require('../lib');
 const { findInDemo } = require('../catalog');
 
 test('parseDewey handles Open Library segmentation slashes', () => {
@@ -36,4 +36,12 @@ test('demo shelf lookup', () => {
   assert.strictEqual(findInDemo('dune').dewey, 813.54);
   assert.strictEqual(findInDemo('A Christmas Carol').author, 'Charles Dickens');
   assert.strictEqual(findInDemo('no such book'), null);
+});
+
+test('parseScanText ranks OCR spine-label candidates', () => {
+  assert.deepStrictEqual(parseScanText('355.02 SUN'), [355.02]);
+  assert.deepStrictEqual(parseScanText('910.9163 2024'), [910.9163]);
+  assert.deepStrictEqual(parseScanText('813,54'), [813.54]);
+  assert.deepStrictEqual(parseScanText('523'), [523]);
+  assert.deepStrictEqual(parseScanText('no numbers here'), []);
 });

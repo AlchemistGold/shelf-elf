@@ -30,7 +30,9 @@ Voice runs through the Deepgram Sprites connector (speech-to-text and
 text-to-speech via Fly's gateway, so the API key never enters the
 Sprite). The server discovers the connector's gateway URL from the
 Sprites gateway list at runtime; off-Sprite, browser speech is the
-fallback.
+fallback. Camera scanning reads spine labels with on-phone OCR
+(Tesseract, label-band crop, frame voting); only the read text reaches
+the Sprite, where it is parsed into Dewey candidates.
 
 ## Run it
 

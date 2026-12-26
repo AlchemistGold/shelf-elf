@@ -68,4 +68,26 @@ const CARETAKER_LINES = {
   },
 };
 
-module.exports = { parseDewey, formatDewey, warmth, shelvingNote, CARETAKER_LINES };
+// Candidate Dewey numbers from OCR text off a spine label. OCR confuses
+// O with 0 and commas with decimal points, and labels carry years and
+// cutter marks, so candidates are ranked: decimal numbers first, then
+// three-digit classes; bare short numbers and years are dropped.
+function parseScanText(text) {
+  if (!text) return [];
+  const cleaned = String(text).replace(/[Oo]/g, '0').replace(/,/g, '.');
+  const seen = new Map();
+  for (const match of cleaned.matchAll(/(?<!\d)(\d{1,3})(?:\.(\d{1,4}))?(?!\d)/g)) {
+    const whole = match[1];
+    const fraction = match[2];
+    if (!fraction && whole.length < 3) continue;
+    const value = Number(fraction ? `${whole}.${fraction}` : whole);
+    if (!Number.isFinite(value) || value > 999.9999) continue;
+    const score = fraction ? 2 : 1;
+    if (!seen.has(value) || seen.get(value) < score) seen.set(value, score);
+  }
+  return [...seen.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0] - b[0])
+    .map(([value]) => value);
+}
+
+module.exports = { parseDewey, formatDewey, warmth, shelvingNote, parseScanText, CARETAKER_LINES };

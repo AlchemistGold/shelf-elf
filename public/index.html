@@ -109,6 +109,9 @@
   body.sensible .warmth{color:#111;text-shadow:none}
   body.sensible h1{text-shadow:none}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  #scanner{position:relative;max-width:560px;margin:1rem auto}
+  #scan-video{width:100%;border-radius:16px;border:4px solid var(--trim);background:#000}
+  .scan-band{position:absolute;left:4%;right:4%;top:38%;height:24%;border:3px dashed var(--gold);border-radius:10px;pointer-events:none}
 </style>
 </head>
 <body data-mode="annex">
@@ -135,7 +138,14 @@
     <input id="entry" autocomplete="off" placeholder="Book title…">
     <button type="submit" id="go">Knock</button>
     <button type="button" id="speak">Speak</button>
+    <button type="button" id="scan">Scan shelf</button>
   </form>
+  <section id="scanner" hidden aria-label="Camera shelf scanner">
+    <video id="scan-video" playsinline muted></video>
+    <div class="scan-band" aria-hidden="true"></div>
+    <p id="scan-status" aria-live="polite">Point the camera at spine labels. Hold steady.</p>
+    <button type="button" id="scan-stop">Stop scanning</button>
+  </section>
   <div class="demo" id="demo" aria-label="Demo shelf"></div>
 
   <nav class="rail" aria-label="Sweater modes">
@@ -227,6 +237,74 @@ document.querySelectorAll('.rail [data-mode]').forEach(btn=>btn.addEventListener
 document.getElementById('sensible').addEventListener('click',e=>{
   const on=document.body.classList.toggle('sensible');e.currentTarget.setAttribute('aria-pressed',String(on));
   say(on?'Sensible Sweater. Large type, no nonsense. The guidance is unchanged.':'Back to the hideous one. As you wish.');
+});
+// Camera scanning: OCR runs on the phone (Tesseract), only the read text
+// goes to the Sprite for Dewey parsing. Pipeline follows the scrying
+// prototype lessons: high-resolution rear camera, label-band crop,
+// upscale + threshold, digit whitelist, voting across frames.
+let scanStream=null,scanWorker=null,scanTimer=null,scanVotes=new Map(),lastScanValue=null,lastScanAt=0;
+const scanner=document.getElementById('scanner'),scanVideo=document.getElementById('scan-video'),
+scanStatus=document.getElementById('scan-status');
+function loadTesseract(){return new Promise((resolve,reject)=>{
+  if(window.Tesseract)return resolve();
+  const s=document.createElement('script');
+  s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+  s.onload=resolve;s.onerror=reject;document.head.append(s);});}
+async function scanFrame(){
+  if(!scanStream||!scanWorker||scanVideo.readyState<2)return;
+  const vw=scanVideo.videoWidth,vh=scanVideo.videoHeight;
+  const bandY=Math.floor(vh*0.38),bandH=Math.floor(vh*0.24);
+  const canvas=document.createElement('canvas');
+  canvas.width=vw*2;canvas.height=bandH*2;
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(scanVideo,0,bandY,vw,bandH,0,0,canvas.width,canvas.height);
+  const img=ctx.getImageData(0,0,canvas.width,canvas.height);
+  for(let i=0;i<img.data.length;i+=4){
+    const g=0.299*img.data[i]+0.587*img.data[i+1]+0.114*img.data[i+2];
+    const v=g>150?255:0;img.data[i]=img.data[i+1]=img.data[i+2]=v;}
+  ctx.putImageData(img,0,0);
+  try{
+    const {data}=await scanWorker.recognize(canvas);
+    const {candidates}=await post('/api/scan',{text:data.text});
+    for(const [value,votes] of scanVotes)scanVotes.set(value,votes*0.6);
+    for(const c of candidates)scanVotes.set(c,(scanVotes.get(c)||0)+1);
+    let best=null,bestVotes=0;
+    for(const [value,votes] of scanVotes)if(votes>bestVotes){best=value;bestVotes=votes;}
+    if(best!=null)scanStatus.textContent='Reading '+best+'… hold steady.';
+    if(best!=null&&bestVotes>=1.6&&target!=null&&target!=='awaiting-number'
+       &&best!==lastScanValue&&Date.now()-lastScanAt>3500){
+      lastScanValue=best;lastScanAt=Date.now();
+      scanStatus.textContent='Label read: '+best;
+      await huntStep(String(best));
+      if(document.body.classList.contains('found'))stopScan();
+    }
+  }catch{/* a bad frame is not a verdict; keep scanning */}
+  if(scanStream)scanTimer=setTimeout(scanFrame,900);
+}
+function stopScan(){
+  if(scanTimer)clearTimeout(scanTimer);scanTimer=null;
+  if(scanStream)scanStream.getTracks().forEach(t=>t.stop());
+  scanStream=null;scanner.hidden=true;scanVotes.clear();lastScanValue=null;
+}
+document.getElementById('scan-stop').addEventListener('click',stopScan);
+document.getElementById('scan').addEventListener('click',async()=>{
+  if(target==null||target==='awaiting-number'){say('State the book first. Then we scan. Order matters.');return;}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    say('This browser will not open a camera. Read me a label instead.');return;}
+  try{
+    scanStatus.textContent='Waking the camera and the reading glasses…';
+    scanner.hidden=false;scanner.scrollIntoView({behavior:'smooth',block:'center'});
+    await loadTesseract();
+    if(!scanWorker){
+      scanWorker=await Tesseract.createWorker('eng');
+      await scanWorker.setParameters({tessedit_char_whitelist:'0123456789.,',tessedit_pageseg_mode:'11'});
+    }
+    scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false});
+    scanVideo.srcObject=scanStream;await scanVideo.play();
+    scanStatus.textContent='Point the camera at spine labels, numbers inside the dashed band. Hold steady.';
+    say('Scanning. Hold the labels in the band and keep still. I am reading, not admiring.');
+    scanFrame();
+  }catch{stopScan();say('No camera, no scanning. Read me a label instead.');}
 });
 fetch('/api/demo-shelf').then(r=>r.json()).then(({books})=>{
   const demo=document.getElementById('demo');
