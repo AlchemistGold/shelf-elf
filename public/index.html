@@ -68,17 +68,9 @@
   }
   .door .number strong{font-size:clamp(2.6rem,10vw,4.2rem);line-height:1}
   .door .number span{font-style:italic}
-  .sword{position:absolute;left:-6px;bottom:0;width:150px;height:190px;z-index:4;pointer-events:none}
-  .sword .drift{position:absolute;bottom:0;left:0;width:150px;height:56px;background:#fff;border-radius:50% 50% 12px 12px;box-shadow:inset -12px -10px 0 #dbeafe}
-  .sword .blade{
-    position:absolute;left:70px;bottom:34px;width:12px;height:118px;background:linear-gradient(90deg,#94a3b8,#f8fafc,#64748b);
-    transform:rotate(14deg);transform-origin:bottom;transition:transform .8s;
-  }
-  body.found .sword .blade{transform:rotate(14deg) translateY(-34px)}
-  .sword .hat{
-    position:absolute;left:74px;bottom:138px;width:44px;height:34px;background:#dc2626;
-    clip-path:polygon(0 100%,100% 100%,58% 0);border-bottom:9px solid #fff;transform:rotate(14deg);
-  }
+  .sword{position:absolute;left:0;bottom:-4px;width:138px;height:205px;z-index:4;pointer-events:none}
+  .sword svg{width:100%;height:100%;overflow:visible;transition:transform .8s,filter .8s}
+  body.found .sword svg{transform:translateY(-20px);filter:drop-shadow(0 0 14px rgba(245,197,66,.95))}
   .warmth{
     font-size:clamp(1.8rem,7vw,3rem);font-weight:bold;letter-spacing:.28em;margin:.6rem 0;
     color:var(--trim);text-shadow:2px 2px 0 rgba(0,0,0,.5);min-height:1.2em;
@@ -102,6 +94,10 @@
   .rail button[aria-pressed="true"]{background:var(--trim);color:var(--ink)}
   .demo{display:flex;gap:.45rem;justify-content:center;flex-wrap:wrap;margin-top:.7rem}
   .demo button{background:var(--green);color:#fff}
+  .action-icon{display:inline-flex;align-items:center;justify-content:center;padding:.8rem}
+  .action-icon.recording{background:#dc2626;color:#fff;animation:pulse 1s infinite alternate}
+  @keyframes pulse{from{box-shadow:0 0 0 0 rgba(220,38,38,.7)}to{box-shadow:0 0 0 10px rgba(220,38,38,0)}}
+  .rail button{display:inline-flex;align-items:center;justify-content:center;padding:.7rem}
   .icon-btn{display:inline-flex;align-items:center;justify-content:center;padding:.7rem;background:rgba(255,246,221,.14);color:var(--cream);border-color:var(--trim)}
   .demo button{display:inline-flex;flex-direction:column;align-items:center;gap:.15rem;padding:.55rem .6rem;font-size:.78rem}
   body.sensible{background:#fff;color:#111}
@@ -129,7 +125,26 @@
     <div class="door"><div class="glow"></div>
       <div class="number"><span id="door-label">the magic door</span><strong id="door-number">?</strong><span id="door-title">knock with a title</span></div>
     </div>
-    <div class="sword"><div class="blade"></div><div class="hat"></div><div class="drift"></div></div>
+    <div class="sword" aria-hidden="true"><svg viewBox="0 0 138 205">
+      <defs><linearGradient id="blade-g" x1="0" x2="1"><stop offset="0" stop-color="#7d8aa0"/><stop offset=".45" stop-color="#f8fafc"/><stop offset=".62" stop-color="#cbd5e1"/><stop offset="1" stop-color="#64748b"/></linearGradient>
+      <linearGradient id="gold-g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fde68a"/><stop offset="1" stop-color="#b45309"/></linearGradient></defs>
+      <g transform="rotate(11 69 110)">
+        <path d="M61 82 L77 82 L72 178 L69 192 L66 178 Z" fill="url(#blade-g)" stroke="#475569" stroke-width="1.6"/>
+        <path d="M69 88 L69 176" stroke="#94a3b8" stroke-width="2.4"/>
+        <path d="M36 72 Q69 84 102 72 Q106 62 96 60 L42 60 Q32 62 36 72Z" fill="url(#gold-g)" stroke="#92400e" stroke-width="1.6"/>
+        <rect x="63" y="30" width="12" height="32" rx="4" fill="#5b3413"/>
+        <path d="M63 36 L75 42 M63 44 L75 50 M63 52 L75 58" stroke="#d6a24a" stroke-width="2.4"/>
+        <circle cx="69" cy="22" r="10" fill="url(#gold-g)" stroke="#92400e" stroke-width="1.6"/>
+        <circle cx="69" cy="22" r="4" fill="#b91c1c"/>
+        <path d="M50 14 Q62 -10 92 -2 Q76 4 80 16 Q64 22 50 14Z" fill="#dc2626"/>
+        <rect x="48" y="12" width="34" height="8" rx="4" fill="#fff" transform="rotate(7 65 16)"/>
+        <circle cx="94" cy="-2" r="6.5" fill="#fff"/>
+      </g>
+      <ellipse cx="69" cy="196" rx="66" ry="17" fill="#e0f2fe"/>
+      <ellipse cx="52" cy="188" rx="46" ry="16" fill="#fff"/>
+      <ellipse cx="88" cy="190" rx="38" ry="13" fill="#f8fafc"/>
+      <path d="M24 182 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2zM112 176 l1.6 4 4 1.6 -4 1.6 -1.6 4 -1.6 -4 -4 -1.6 4 -1.6z" fill="#fde68a"/>
+    </svg></div>
   </div>
 
   <div class="warmth" id="warmth" aria-live="polite"></div>
@@ -138,9 +153,9 @@
   <form id="hunt-form">
     <label class="sr" for="entry">Book title, or a spine label near you</label>
     <input id="entry" autocomplete="off" placeholder="Book title…">
-    <button type="submit" id="go">Knock</button>
-    <button type="button" id="speak">Speak</button>
-    <button type="button" id="scan">Scan shelf</button>
+    <button type="submit" id="go" class="action-icon" aria-label="Knock" title="Knock"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M2 21h20"/><circle cx="13" cy="12" r="1" fill="currentColor"/><path d="M18.5 6.5a4 4 0 0 1 0 5M20.8 4.8a7 7 0 0 1 0 8.4"/></svg></button>
+    <button type="button" id="speak" class="action-icon" aria-label="Speak the title" title="Speak"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button type="button" id="scan" class="action-icon" aria-label="Scan shelf with camera" title="Scan shelf"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
     <button type="button" id="backdoor" class="icon-btn" aria-label="Back door: reset hunt" title="Back door: reset hunt"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 21V4a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v17" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M3 21h18" stroke="currentColor" stroke-width="2.4"/><circle cx="13.2" cy="12" r="1.6" fill="currentColor"/></svg></button>
   </form>
   <section id="scanner" hidden aria-label="Camera shelf scanner">
@@ -149,16 +164,16 @@
       <video id="scan-video" playsinline muted></video>
       <div class="scan-band" aria-hidden="true"></div>
     </div>
-    <button type="button" id="scan-stop">Stop scanning</button>
+    <button type="button" id="scan-stop" class="action-icon" aria-label="Stop scanning" title="Stop scanning"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg></button>
   </section>
 
   <nav class="rail" aria-label="Sweater modes">
-    <button data-mode="annex" aria-pressed="true">Annex Artifact</button>
-    <button data-mode="overload" aria-pressed="false">Overload</button>
-    <button data-mode="plaid" aria-pressed="false">Plaid Librarian</button>
-    <button data-mode="grumpy" aria-pressed="false">Grumpy Caretaker</button>
-    <button data-mode="heist" aria-pressed="false">Naughty-List Heist</button>
-    <button id="sensible" aria-pressed="false">Sensible Sweater</button>
+    <button data-mode="annex" data-name="Annex Artifact" aria-pressed="true" aria-label="Annex Artifact sweater" title="Annex Artifact"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2 4 4 .6-3 2.8.8 4.4L12 12.8 8.2 14.8 9 10.4 6 7.6 10 7z"/><path d="M5 21h14"/></svg></button>
+    <button data-mode="overload" data-name="Overload" aria-pressed="false" aria-label="Overload sweater" title="Overload"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg></button>
+    <button data-mode="plaid" data-name="Plaid Librarian" aria-pressed="false" aria-label="Plaid Librarian sweater" title="Plaid Librarian"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M4 15h16M9 4v16M15 4v16"/></svg></button>
+    <button data-mode="grumpy" data-name="Grumpy Caretaker" aria-pressed="false" aria-label="Grumpy Caretaker sweater" title="Grumpy Caretaker"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 10l3 1.5M16 10l-3 1.5M8.5 17a5 5 0 0 1 7 0"/></svg></button>
+    <button data-mode="heist" data-name="Naughty-List Heist" aria-pressed="false" aria-label="Naughty-List Heist sweater" title="Naughty-List Heist"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10c3-3 15-3 18 0-1 5-5 7-9 7S4 15 3 10z"/><circle cx="8.5" cy="11.5" r="1.4" fill="currentColor"/><circle cx="15.5" cy="11.5" r="1.4" fill="currentColor"/></svg></button>
+    <button id="sensible" aria-pressed="false" aria-label="Sensible Sweater: large type, no nonsense" title="Sensible Sweater"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4L3 8l3 3v9h12v-9l3-3-5-4a4 4 0 0 1-8 0z"/><path d="M6 15h12"/></svg></button>
   </nav>
   <div class="demo" id="demo" aria-label="Demo shelf"></div>
 </main>
@@ -185,7 +200,7 @@ async function resolveTitle(title){
     document.getElementById('door-number').textContent=r.deweyLabel;
     document.getElementById('door-title').textContent=r.title+(r.author?' — '+r.author:'');
     document.getElementById('door-label').textContent='dewey';
-    entry.value='';entry.placeholder='Read me a spine label near you…';go.textContent='Warmer?';
+    entry.value='';entry.placeholder='Read me a spine label near you…';go.setAttribute('aria-label','Warmer? Check this label');go.title='Warmer?';
     say(r.line+(r.note?' '+r.note:''));}
   else{say(r.line);entry.placeholder='Call number from your catalogue…';go.textContent='Use this number';target='awaiting-number';}
 }
@@ -202,7 +217,7 @@ document.getElementById('hunt-form').addEventListener('submit',async e=>{
   e.preventDefault();const value=entry.value.trim();if(!value)return;
   if(target==='awaiting-number'){target=Number(value.replace('/',''));document.body.classList.add('open');
     document.getElementById('door-number').textContent=value;document.getElementById('door-label').textContent='dewey';document.getElementById('door-title').textContent='';entry.value='';
-    entry.placeholder='Read me a spine label near you…';go.textContent='Warmer?';
+    entry.placeholder='Read me a spine label near you…';go.setAttribute('aria-label','Warmer? Check this label');go.title='Warmer?';
     say('Very well. Number accepted. Now read me a spine label near you.');return;}
   if(target==null)await resolveTitle(value);else await huntStep(value);
 });
@@ -220,7 +235,7 @@ document.getElementById('speak').addEventListener('click',async e=>{
     const stream=await navigator.mediaDevices.getUserMedia({audio:true});
     const chunks=[];recorder=new MediaRecorder(stream);
     recorder.ondataavailable=ev=>chunks.push(ev.data);
-    recorder.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());btn.textContent='Speak';
+    recorder.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());btn.classList.remove('recording');btn.setAttribute('aria-label','Speak the title');btn.title='Speak';
       const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});
       elf.textContent='Hm. Let me hear that again in my head.';
       try{const r=await fetch('/api/listen',{method:'POST',headers:{'content-type':blob.type},body:blob});
@@ -228,19 +243,19 @@ document.getElementById('speak').addEventListener('click',async e=>{
         if(data.transcript){entry.value=data.transcript;document.getElementById('hunt-form').requestSubmit();}
         else say('I heard nothing worth shelving. Try again, closer.');}
       catch{say('My ears are not connected. Type it.');}};
-    recorder.start();btn.textContent='Stop';
+    recorder.start();btn.classList.add('recording');btn.setAttribute('aria-label','Stop recording');btn.title='Stop';
     elf.textContent='Listening. Speak, then tap Stop. The stacks are tall.';
   }catch{say('No microphone, no listening. Type it.');}
 });
 document.getElementById('backdoor').addEventListener('click',()=>{
   target=null;targetTitle=null;warmthEl.textContent='';document.body.classList.remove('open','found','warm');
   document.getElementById('door-number').textContent='?';document.getElementById('door-title').textContent='knock with a title';
-  entry.placeholder='Book title…';go.textContent='Knock';say('Out the back door and in again. What are we hunting this time?');
+  entry.placeholder='Book title…';go.setAttribute('aria-label','Knock');go.title='Knock';say('Out the back door and in again. What are we hunting this time?');
 });
 document.querySelectorAll('.rail [data-mode]').forEach(btn=>btn.addEventListener('click',()=>{
   document.body.dataset.mode=btn.dataset.mode;
   document.querySelectorAll('.rail [data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
-  say(btn.textContent+' sweater. '+(btn.dataset.mode==='grumpy'?'Finally, a sensible amount of misery.':'I shall pretend this is dignified.'));
+  say(btn.dataset.name+' sweater. '+(btn.dataset.mode==='grumpy'?'Finally, a sensible amount of misery.':'I shall pretend this is dignified.'));
 }));
 document.getElementById('sensible').addEventListener('click',e=>{
   const on=document.body.classList.toggle('sensible');e.currentTarget.setAttribute('aria-pressed',String(on));
