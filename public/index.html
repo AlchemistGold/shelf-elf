@@ -94,6 +94,7 @@
   .rail button[aria-pressed="true"]{background:var(--trim);color:var(--ink)}
   .demo{display:flex;gap:.45rem;justify-content:center;flex-wrap:wrap;margin-top:.7rem}
   .demo button{background:var(--green);color:#fff}
+  .row-label{align-self:center;font-style:italic;opacity:.92}
   .action-icon{display:inline-flex;align-items:center;justify-content:center;padding:.8rem}
   .action-icon.recording{background:#dc2626;color:#fff;animation:pulse 1s infinite alternate}
   @keyframes pulse{from{box-shadow:0 0 0 0 rgba(220,38,38,.7)}to{box-shadow:0 0 0 10px rgba(220,38,38,0)}}
@@ -153,6 +154,7 @@
   <form id="hunt-form">
     <label class="sr" for="entry">Book title, or a spine label near you</label>
     <input id="entry" autocomplete="off" placeholder="Book title…">
+    <span class="row-label" aria-hidden="true">Search:</span>
     <button type="submit" id="go" class="action-icon" aria-label="Knock" title="Knock"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M2 21h20"/><circle cx="13" cy="12" r="1" fill="currentColor"/><path d="M18.5 6.5a4 4 0 0 1 0 5M20.8 4.8a7 7 0 0 1 0 8.4"/></svg></button>
     <button type="button" id="speak" class="action-icon" aria-label="Speak the title" title="Speak"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     <button type="button" id="scan" class="action-icon" aria-label="Scan shelf with camera" title="Scan shelf"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
@@ -168,6 +170,7 @@
   </section>
 
   <nav class="rail" aria-label="Sweater modes">
+    <span class="row-label" aria-hidden="true">Sweaters:</span>
     <button data-mode="annex" data-name="Annex Artifact" aria-pressed="true" aria-label="Annex Artifact sweater" title="Annex Artifact"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2 4 4 .6-3 2.8.8 4.4L12 12.8 8.2 14.8 9 10.4 6 7.6 10 7z"/><path d="M5 21h14"/></svg></button>
     <button data-mode="overload" data-name="Overload" aria-pressed="false" aria-label="Overload sweater" title="Overload"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg></button>
     <button data-mode="plaid" data-name="Plaid Librarian" aria-pressed="false" aria-label="Plaid Librarian sweater" title="Plaid Librarian"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M4 15h16M9 4v16M15 4v16"/></svg></button>
