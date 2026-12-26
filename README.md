@@ -28,7 +28,9 @@ to large high-contrast type without changing the guidance.
 
 Voice runs through the Deepgram Sprites connector (speech-to-text and
 text-to-speech via Fly's gateway, so the API key never enters the
-Sprite), with browser speech as fallback until the connector is wired.
+Sprite). The server discovers the connector's gateway URL from the
+Sprites gateway list at runtime; off-Sprite, browser speech is the
+fallback.
 
 ## Run it
 

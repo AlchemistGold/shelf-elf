@@ -11,10 +11,30 @@ const DATA_DIR = process.env.SHELF_ELF_DATA || path.join(__dirname, 'data');
 const MEMORY_FILE = path.join(DATA_DIR, 'memory.json');
 
 // Deepgram runs through the Sprites connector gateway: the key stays on
-// Fly's side and never enters this Sprite. The gateway base URL and grant
-// are supplied by the connector setup at deploy time. Until they are set,
-// voice endpoints answer 501 and the client falls back to browser speech.
-const DEEPGRAM_GATEWAY = process.env.DEEPGRAM_GATEWAY_URL || '';
+// Fly's side and never enters this Sprite. On Sprites 2 the gateway lives
+// at sprite.internal; the server discovers the Deepgram connection's
+// gateway_base_url from the gateway list at runtime, so no connection ID
+// is hardcoded. DEEPGRAM_GATEWAY_URL overrides discovery (used in tests).
+// Off-Sprite the list is unreachable and voice endpoints answer 501, so
+// the client falls back to browser speech.
+const GATEWAY_LIST_URL = process.env.SPRITES_GATEWAY_LIST_URL || 'http://sprite.internal/v1/gateway/list';
+const DEEPGRAM_GATEWAY_OVERRIDE = process.env.DEEPGRAM_GATEWAY_URL || '';
+const TTS_MODEL = process.env.SHELF_ELF_TTS_MODEL || 'aura-2-draco-en';
+const STT_MODEL = process.env.SHELF_ELF_STT_MODEL || 'nova-3';
+let deepgramGatewayCache = null;
+
+async function deepgramGateway() {
+  if (DEEPGRAM_GATEWAY_OVERRIDE) return DEEPGRAM_GATEWAY_OVERRIDE.replace(/\/$/, '');
+  if (deepgramGatewayCache) return deepgramGatewayCache;
+  const response = await fetch(GATEWAY_LIST_URL);
+  if (!response.ok) throw new Error(`gateway list answered ${response.status}`);
+  const data = await response.json();
+  const connections = Array.isArray(data.connections) ? data.connections : [];
+  const deepgram = connections.find((c) => c.provider === 'deepgram' && c.gateway_base_url);
+  if (!deepgram) throw new Error('no Deepgram connector is granted to this Sprite');
+  deepgramGatewayCache = String(deepgram.gateway_base_url).replace(/\/$/, '');
+  return deepgramGatewayCache;
+}
 
 function loadMemory() {
   try {
@@ -113,15 +133,47 @@ const server = http.createServer(async (req, res) => {
       saveMemory(memory);
       return sendJson(res, 200, { ok: true, hunts: memory.hunts.length });
     }
-    if (req.method === 'POST' && (url.pathname === '/api/speak' || url.pathname === '/api/listen')) {
-      if (!DEEPGRAM_GATEWAY) {
-        return sendJson(res, 501, {
-          error: 'Deepgram connector not configured on this Sprite yet; client falls back to browser speech.',
-        });
+    if (req.method === 'POST' && url.pathname === '/api/speak') {
+      const { text } = JSON.parse((await readBody(req)).toString('utf8') || '{}');
+      if (!text || !String(text).trim()) return sendJson(res, 400, { error: 'text is required' });
+      let gateway;
+      try {
+        gateway = await deepgramGateway();
+      } catch {
+        return sendJson(res, 501, { error: 'Deepgram connector unreachable; client falls back to browser speech.' });
       }
-      // Connector gateway wiring is completed at Sprite setup, when the
-      // gateway address and grant exist. The key never enters this process.
-      return sendJson(res, 501, { error: 'Deepgram gateway wiring pending connector setup.' });
+      const response = await fetch(`${gateway}/v1/speak?model=${encodeURIComponent(TTS_MODEL)}&encoding=mp3`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text: String(text).slice(0, 1000) }),
+      });
+      if (!response.ok) return sendJson(res, 502, { error: `Deepgram speak answered ${response.status}` });
+      const audio = Buffer.from(await response.arrayBuffer());
+      res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': audio.length });
+      return res.end(audio);
+    }
+    if (req.method === 'POST' && url.pathname === '/api/listen') {
+      const audio = await readBody(req);
+      if (!audio.length) return sendJson(res, 400, { error: 'audio body is required' });
+      let gateway;
+      try {
+        gateway = await deepgramGateway();
+      } catch {
+        return sendJson(res, 501, { error: 'Deepgram connector unreachable; client falls back to browser speech.' });
+      }
+      const response = await fetch(
+        `${gateway}/v1/listen?model=${encodeURIComponent(STT_MODEL)}&smart_format=true&punctuate=true`,
+        {
+          method: 'POST',
+          headers: { 'content-type': req.headers['content-type'] || 'audio/webm' },
+          body: audio,
+        }
+      );
+      if (!response.ok) return sendJson(res, 502, { error: `Deepgram listen answered ${response.status}` });
+      const data = await response.json();
+      const transcript =
+        data?.results?.channels?.[0]?.alternatives?.[0]?.transcript || '';
+      return sendJson(res, 200, { transcript });
     }
     return sendJson(res, 404, { error: 'not found' });
   } catch (error) {

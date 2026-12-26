@@ -151,8 +151,14 @@
 const elf=document.getElementById('elf'),warmthEl=document.getElementById('warmth'),
 entry=document.getElementById('entry'),go=document.getElementById('go');
 let target=null,targetTitle=null;
-function say(text){elf.textContent=text;
-  if('speechSynthesis' in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(text));}}
+let voiceAudio=null;
+function browserSay(text){if('speechSynthesis' in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(text));}}
+async function say(text){elf.textContent=text;
+  try{const r=await fetch('/api/speak',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text})});
+    if(!r.ok)throw new Error('speak '+r.status);
+    const blob=await r.blob();if(voiceAudio)voiceAudio.pause();
+    voiceAudio=new Audio(URL.createObjectURL(blob));await voiceAudio.play();}
+  catch{browserSay(text);}}
 async function post(path,body){const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});return r.json();}
 async function resolveTitle(title){
   say('One moment. Consulting the catalogue, since apparently I work here now.');
@@ -182,11 +188,31 @@ document.getElementById('hunt-form').addEventListener('submit',async e=>{
     say('Very well. Number accepted. Now read me a spine label near you.');return;}
   if(target==null)await resolveTitle(value);else await huntStep(value);
 });
-document.getElementById('speak').addEventListener('click',()=>{
-  const Rec=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!Rec){say('This browser will not listen. Type it. The Deepgram connector will handle voice on the Sprite.');return;}
-  const rec=new Rec();rec.lang='en-US';rec.onresult=e=>{entry.value=e.results[0][0].transcript;
-    document.getElementById('hunt-form').requestSubmit();};rec.start();say('Listening. Speak up, the stacks are tall.');
+let recorder=null;
+document.getElementById('speak').addEventListener('click',async e=>{
+  const btn=e.currentTarget;
+  if(recorder&&recorder.state==='recording'){recorder.stop();return;}
+  if(!navigator.mediaDevices||!window.MediaRecorder){
+    const Rec=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!Rec){say('This browser will not listen. Type it instead.');return;}
+    const rec=new Rec();rec.lang='en-US';rec.onresult=ev=>{entry.value=ev.results[0][0].transcript;
+      document.getElementById('hunt-form').requestSubmit();};rec.start();
+    elf.textContent='Listening. Speak up, the stacks are tall.';return;}
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const chunks=[];recorder=new MediaRecorder(stream);
+    recorder.ondataavailable=ev=>chunks.push(ev.data);
+    recorder.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());btn.textContent='Speak';
+      const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});
+      elf.textContent='Hm. Let me hear that again in my head.';
+      try{const r=await fetch('/api/listen',{method:'POST',headers:{'content-type':blob.type},body:blob});
+        const data=await r.json();
+        if(data.transcript){entry.value=data.transcript;document.getElementById('hunt-form').requestSubmit();}
+        else say('I heard nothing worth shelving. Try again, closer.');}
+      catch{say('My ears are not connected. Type it.');}};
+    recorder.start();btn.textContent='Stop';
+    elf.textContent='Listening. Speak, then tap Stop. The stacks are tall.';
+  }catch{say('No microphone, no listening. Type it.');}
 });
 document.getElementById('backdoor').addEventListener('click',()=>{
   target=null;targetTitle=null;warmthEl.textContent='';document.body.classList.remove('open','found','warm');
