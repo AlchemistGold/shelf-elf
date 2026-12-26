@@ -102,7 +102,8 @@
   .rail button[aria-pressed="true"]{background:var(--trim);color:var(--ink)}
   .demo{display:flex;gap:.45rem;justify-content:center;flex-wrap:wrap;margin-top:.7rem}
   .demo button{background:var(--green);color:#fff}
-  .backdoor{position:absolute;top:.6rem;right:.6rem;background:transparent;color:var(--cream);border-color:var(--trim)}
+  .icon-btn{display:inline-flex;align-items:center;justify-content:center;padding:.7rem;background:rgba(255,246,221,.14);color:var(--cream);border-color:var(--trim)}
+  .demo button{display:inline-flex;flex-direction:column;align-items:center;gap:.15rem;padding:.55rem .6rem;font-size:.78rem}
   body.sensible{background:#fff;color:#111}
   body.sensible .lights,body.sensible .book,body.sensible .sword{display:none}
   body.sensible .elf{background:#fff;border-color:#111;color:#111}
@@ -119,7 +120,6 @@
 <body data-mode="annex">
 <div class="band" aria-hidden="true">SHELF ELF &middot; HACK-MAS</div>
 <main>
-  <button class="backdoor" id="backdoor" aria-label="Back door: reset hunt and settings">Back Door</button>
   <div class="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <h1>Shelf Elf</h1>
   <p class="tagline">Bah, humbug — now stop touching the artifacts. State the book.</p>
@@ -141,6 +141,7 @@
     <button type="submit" id="go">Knock</button>
     <button type="button" id="speak">Speak</button>
     <button type="button" id="scan">Scan shelf</button>
+    <button type="button" id="backdoor" class="icon-btn" aria-label="Back door: reset hunt" title="Back door: reset hunt"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 21V4a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v17" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M3 21h18" stroke="currentColor" stroke-width="2.4"/><circle cx="13.2" cy="12" r="1.6" fill="currentColor"/></svg></button>
   </form>
   <section id="scanner" hidden aria-label="Camera shelf scanner">
     <p id="scan-status" aria-live="polite">Point the camera at spine labels. Hold steady.</p>
@@ -150,7 +151,6 @@
     </div>
     <button type="button" id="scan-stop">Stop scanning</button>
   </section>
-  <div class="demo" id="demo" aria-label="Demo shelf"></div>
 
   <nav class="rail" aria-label="Sweater modes">
     <button data-mode="annex" aria-pressed="true">Annex Artifact</button>
@@ -160,6 +160,7 @@
     <button data-mode="heist" aria-pressed="false">Naughty-List Heist</button>
     <button id="sensible" aria-pressed="false">Sensible Sweater</button>
   </nav>
+  <div class="demo" id="demo" aria-label="Demo shelf"></div>
 </main>
 <script>
 const elf=document.getElementById('elf'),warmthEl=document.getElementById('warmth'),
@@ -328,7 +329,9 @@ document.getElementById('scan').addEventListener('click',async()=>{
 fetch('/api/demo-shelf').then(r=>r.json()).then(({books})=>{
   const demo=document.getElementById('demo');
   const label=document.createElement('span');label.textContent='Demo shelf:';demo.append(label);
-  books.slice(0,6).forEach(b=>{const btn=document.createElement('button');btn.type='button';btn.textContent=b.title;
+  books.slice(0,6).forEach(b=>{const btn=document.createElement('button');btn.type='button';
+    btn.setAttribute('aria-label','Hunt '+b.title);btn.title=b.title;
+    btn.innerHTML='<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M6 3h13v18H6z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 3v18M10 7h6" stroke="currentColor" stroke-width="2"/></svg><span>'+b.dewey+'</span>';
     btn.addEventListener('click',()=>resolveTitle(b.title));demo.append(btn);});
 });
 </script>
