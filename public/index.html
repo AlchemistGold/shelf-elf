@@ -288,22 +288,7 @@ async function say(text){if(!document.getElementById('view-account').hidden)docu
   catch{if(seq===saySeq)browserSay(text);}}
 // Keep the Sprite awake while the page is open so lines do not pay wake-up
 // latency; it sleeps again on its own once the page closes.
-setInterval(()=>{if(!document.hidden)async function showProfile(){
-  try{const {profile}=await (await fetch('/api/profile')).json();
-    const el=document.getElementById('profile-line');
-    if(profile){el.hidden=false;el.textContent='Hunting under '+profile.library+' rules, read from Box.';}
-    else el.hidden=true;
-  }catch{}
-}
-showProfile();
-document.getElementById('profile-refresh').addEventListener('click',async()=>{
-  setDrawer(false);
-  try{const r=await post('/api/profile/refresh',{});
-    if(r.ok){await showProfile();say('Profile reloaded. Hunting under '+r.library+' rules now. The librarian has spoken.');}
-    else say('No shelving profile in Box yet. Standard Dewey rules, then.');}
-  catch{say('Box is not answering. Standard Dewey rules, then.');}
-});
-fetch('/api/demo-shelf').catch(()=>{});},20000);
+setInterval(()=>{if(!document.hidden)fetch('/api/demo-shelf').catch(()=>{});},20000);
 // Prefetch the lines he says over and over, one at a time, in the background.
 (async()=>{const lines=[
  'Annex Artifact sweater. I shall pretend this is dignified.',
