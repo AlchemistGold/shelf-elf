@@ -506,20 +506,34 @@ document.getElementById('scan').addEventListener('click',async()=>{
   if(target==null||target==='awaiting-number'){say('State the book first. Then we scan. Order matters.');return;}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
     say('This browser will not open a camera. Read me a label instead.');return;}
+  scanner.hidden=false;scanner.scrollIntoView({behavior:'smooth',block:'center'});
   try{
-    scanStatus.textContent='Waking the camera and the reading glasses…';
-    scanner.hidden=false;scanner.scrollIntoView({behavior:'smooth',block:'center'});
+    // Camera first, inside the tap: iOS can refuse getUserMedia once a long
+    // await (the OCR download) has spent the user gesture.
+    scanStatus.textContent='Waking the camera…';
+    try{
+      scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false});
+    }catch(e){
+      if(e&&e.name==='OverconstrainedError')scanStream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+      else throw e;
+    }
+    scanVideo.srcObject=scanStream;await scanVideo.play();
+  }catch(e){stopScan();
+    say(e&&e.name==='NotAllowedError'
+      ?'The camera is refused for this site. Tap the aA in the address bar, Website Settings, and set Camera to Allow. Then knock again.'
+      :'No camera, no scanning ('+((e&&e.name)||'unknown')+'). Read me a label instead.');
+    return;}
+  try{
+    scanStatus.textContent='Camera awake. Fetching the reading glasses…';
     await loadTesseract();
     if(!scanWorker){
       scanWorker=await Tesseract.createWorker('eng');
       await scanWorker.setParameters({tessedit_char_whitelist:'0123456789.,',tessedit_pageseg_mode:'6'});
     }
-    scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false});
-    scanVideo.srcObject=scanStream;await scanVideo.play();
     scanStatus.textContent='Point the camera at spine labels, numbers inside the dashed band. Hold steady.';
     say('Scanning. Hold the labels in the band and keep still. I am reading, not admiring.');
     scanFrame();
-  }catch{stopScan();say('No camera, no scanning. Read me a label instead.');}
+  }catch{stopScan();say('The reading glasses would not load. Check the connection and scan again.');}
 });
 fetch('/api/demo-shelf').then(r=>r.json()).then(({books})=>{
   const demo=document.getElementById('demo');
