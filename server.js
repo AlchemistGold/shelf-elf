@@ -4,6 +4,7 @@ const speakCache = new Map(); // repeated caretaker lines speak instantly
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const { parseDewey, formatDewey, warmth, shelvingNote, parseScanText, CARETAKER_LINES } = require('./lib');
 const { DEMO_SHELF, findInDemo } = require('./catalog');
 
@@ -85,34 +86,39 @@ async function ensurePineconeIndex() {
       } else if (!existing.ok) {
         throw new Error(`Pinecone index check answered ${existing.status}`);
       }
-      // Seed the demo shelf once so recall has something to remember.
-      const memory = loadMemory();
-      if (!memory.pineconeSeeded) {
+    })().catch((err) => { pineconeReady = null; throw err; });
+  }
+  return pineconeReady;
+}
+async function seedNamespace(namespace) {
+  await ensurePineconeIndex();
+  const memory = loadMemory();
+  memory.seededNamespaces = memory.seededNamespaces || (memory.pineconeSeeded ? [''] : []);
+  if (!memory.seededNamespaces.includes(namespace)) {
         const texts = DEMO_SHELF.map((b) => `${b.title} by ${b.author}, Dewey ${b.dewey}`);
         const vectors = await embed(texts, 'passage');
         await pinecone(`/indexes/${PINECONE_INDEX}/vectors/upsert`, {
           method: 'POST',
           body: JSON.stringify({
+            namespace,
             vectors: DEMO_SHELF.map((b, i) => ({
               id: `demo-${b.dewey}`, values: vectors[i],
               metadata: { title: b.title, author: b.author, dewey: b.dewey, source: 'demo shelf' },
             })),
           }),
         });
-        memory.pineconeSeeded = true;
+        memory.seededNamespaces.push(namespace);
         saveMemory(memory);
-      }
-    })().catch((err) => { pineconeReady = null; throw err; });
   }
-  return pineconeReady;
 }
-async function rememberHunt(hunt) {
-  await ensurePineconeIndex();
+async function rememberHunt(hunt, namespace = '') {
+  await seedNamespace(namespace);
   const text = `${hunt.title || 'unknown title'}${hunt.author ? ` by ${hunt.author}` : ''}, Dewey ${hunt.dewey}`;
   const [values] = await embed([text], 'passage');
   const response = await pinecone(`/indexes/${PINECONE_INDEX}/vectors/upsert`, {
     method: 'POST',
     body: JSON.stringify({
+      namespace,
       vectors: [{
         id: `hunt-${Date.now()}`, values,
         metadata: { title: String(hunt.title || ''), dewey: Number(hunt.dewey) || 0, source: 'hunt' },
@@ -121,12 +127,12 @@ async function rememberHunt(hunt) {
   });
   if (!response.ok) throw new Error(`Pinecone upsert answered ${response.status}`);
 }
-async function recallSimilar(text, topK = 3) {
-  await ensurePineconeIndex();
+async function recallSimilar(text, namespace = '', topK = 3) {
+  await seedNamespace(namespace);
   const [values] = await embed([text], 'query');
   const response = await pinecone(`/indexes/${PINECONE_INDEX}/query`, {
     method: 'POST',
-    body: JSON.stringify({ vector: values, topK, includeMetadata: true }),
+    body: JSON.stringify({ namespace, vector: values, topK, includeMetadata: true }),
   });
   if (!response.ok) throw new Error(`Pinecone query answered ${response.status}`);
   const data = await response.json();
@@ -137,6 +143,64 @@ async function recallSimilar(text, topK = 3) {
   }));
 }
 
+// Accounts: a name plus a PIN claims a private Pinecone namespace, so
+// each hunter's memory is theirs alone. No email, no password reset
+// theatre; the PIN is stored only as a salted hash on the Sprite disk.
+function accountSlug(name) {
+  return String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+}
+function pinHash(pin, salt) {
+  return crypto.createHash('sha256').update(`${salt}:${pin}`).digest('hex');
+}
+function joinAccount(name, pin) {
+  const slug = accountSlug(name);
+  if (!slug) return { error: 'Give me a name first.' };
+  if (!pin || String(pin).length < 4) return { error: 'A PIN of at least four characters. Even elves lock the annex.' };
+  const memory = loadMemory();
+  memory.accounts = memory.accounts || {};
+  const existing = memory.accounts[slug];
+  if (existing) {
+    if (existing.pinHash !== pinHash(String(pin), existing.salt)) {
+      return { error: `That name is taken and the PIN does not match. If ${name} is you, try again; if not, pick another name.` };
+    }
+    return { ok: true, account: slug, returning: true };
+  }
+  const salt = crypto.randomBytes(8).toString('hex');
+  const recoveryCode = crypto.randomBytes(5).toString('hex').toUpperCase();
+  memory.accounts[slug] = {
+    name: String(name).trim(), salt, pinHash: pinHash(String(pin), salt),
+    recoveryHash: pinHash(recoveryCode, salt), created: new Date().toISOString(),
+  };
+  saveMemory(memory);
+  return { ok: true, account: slug, returning: false, recoveryCode };
+}
+function resetPin(name, code, newPin) {
+  const slug = accountSlug(name);
+  if (!newPin || String(newPin).length < 4) return { error: 'A new PIN of at least four characters.' };
+  const memory = loadMemory();
+  const acct = (memory.accounts || {})[slug];
+  if (!acct) return { error: 'No such name in the register.' };
+  if (!acct.recoveryHash || acct.recoveryHash !== pinHash(String(code || '').trim().toUpperCase(), acct.salt)) {
+    return { error: 'That recovery code does not match the register. The annex stays locked.' };
+  }
+  acct.pinHash = pinHash(String(newPin), acct.salt);
+  const recoveryCode = crypto.randomBytes(5).toString('hex').toUpperCase();
+  acct.recoveryHash = pinHash(recoveryCode, acct.salt);
+  saveMemory(memory);
+  return { ok: true, account: slug, recoveryCode };
+}
+function issueRecoveryCode(name, pin) {
+  const slug = accountSlug(name);
+  const memory = loadMemory();
+  const acct = (memory.accounts || {})[slug];
+  if (!acct || acct.pinHash !== pinHash(String(pin || ''), acct.salt)) {
+    return { error: 'Name and PIN do not match the register.' };
+  }
+  const recoveryCode = crypto.randomBytes(5).toString('hex').toUpperCase();
+  acct.recoveryHash = pinHash(recoveryCode, acct.salt);
+  saveMemory(memory);
+  return { ok: true, account: slug, recoveryCode };
+}
 function loadMemory() {
   try {
     return JSON.parse(fs.readFileSync(MEMORY_FILE, 'utf8'));
@@ -253,20 +317,35 @@ const server = http.createServer(async (req, res) => {
       const { text } = JSON.parse((await readBody(req)).toString('utf8') || '{}');
       return sendJson(res, 200, { candidates: parseScanText(text) });
     }
+    if (req.method === 'POST' && url.pathname === '/api/account') {
+      const { name, pin } = JSON.parse((await readBody(req)).toString('utf8') || '{}');
+      const result = joinAccount(name, pin);
+      return sendJson(res, result.ok ? 200 : 400, result);
+    }
+    if (req.method === 'POST' && url.pathname === '/api/account/reset') {
+      const { name, code, newPin } = JSON.parse((await readBody(req)).toString('utf8') || '{}');
+      const result = resetPin(name, code, newPin);
+      return sendJson(res, result.ok ? 200 : 400, result);
+    }
+    if (req.method === 'POST' && url.pathname === '/api/account/recovery') {
+      const { name, pin } = JSON.parse((await readBody(req)).toString('utf8') || '{}');
+      const result = issueRecoveryCode(name, pin);
+      return sendJson(res, result.ok ? 200 : 400, result);
+    }
     if (req.method === 'POST' && url.pathname === '/api/memory/hunt') {
       const hunt = JSON.parse((await readBody(req)).toString('utf8') || '{}');
       const memory = loadMemory();
       memory.hunts.push({ ...hunt, at: new Date().toISOString() });
       saveMemory(memory);
       let remembered = false;
-      try { await rememberHunt(hunt); remembered = true; } catch { /* local memory still holds it */ }
+      try { await rememberHunt(hunt, accountSlug(hunt.account)); remembered = true; } catch { /* local memory still holds it */ }
       return sendJson(res, 200, { ok: true, hunts: memory.hunts.length, remembered });
     }
     if (req.method === 'POST' && url.pathname === '/api/recall') {
-      const { text } = JSON.parse((await readBody(req)).toString('utf8') || '{}');
+      const { text, account } = JSON.parse((await readBody(req)).toString('utf8') || '{}');
       if (!text || !String(text).trim()) return sendJson(res, 400, { error: 'text is required' });
       try {
-        const matches = await recallSimilar(String(text).trim());
+        const matches = await recallSimilar(String(text).trim(), accountSlug(account));
         const best = matches[0];
         const line = best
           ? `From memory, the closest thing to that is ${best.title}${best.author ? ` by ${best.author}` : ''}, shelved at ${best.dewey}. ${best.source === 'hunt' ? 'You hunted it yourself. I remember everything, unfortunately.' : 'It lives on my demo shelf.'}`

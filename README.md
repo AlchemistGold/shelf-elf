@@ -55,3 +55,7 @@ No dependencies; Node 20 or newer.
 ## Semantic memory (Pinecone)
 
 Found books are embedded with Pinecone's hosted `multilingual-e5-large` model and stored in the `shelf-elf-hunts` index, reached through the Sprites connector gateway (key never enters the Sprite). The demo shelf seeds the index once. The recall button asks for the closest remembered book by meaning. Without the connector, hunts still record to local Sprite-disk memory.
+
+## Accounts
+
+A name plus a PIN claims a private Pinecone namespace, so each hunter's recall searches only their own memory; guests share the default namespace. Registration issues a one-time recovery code (shown once, stored only as a salted hash) that resets a forgotten PIN and rotates itself. Log out returns the browser to guest memory.

@@ -133,6 +133,18 @@
   form{align-items:stretch}
   form input{flex:1 1 260px;max-width:400px}
   @media (max-width:560px){.action-icon,.icon-btn{min-width:58px}.rail button{min-width:62px}.cap{font-size:.64rem}}
+
+  .account-bar{display:flex;gap:.5rem;justify-content:center;align-items:stretch;flex-wrap:wrap;margin:0 auto 1rem;max-width:680px}
+  .account-bar input{font-size:1rem;padding:.55rem .8rem;min-width:0}
+  #account-name{flex:1 1 150px;max-width:210px}
+  #account-pin{flex:0 1 110px}
+  #join{background:linear-gradient(180deg,#fda4af,#be123c);color:#2a060d}
+
+  .link-btn{background:none;border:none;color:var(--cream);text-decoration:underline;font-style:italic;padding:.4rem;box-shadow:none}
+  #logout{background:linear-gradient(180deg,#e7e5e4,#78716c);color:#1c1917}
+  #reset-go{background:linear-gradient(180deg,#fde68a,#d97706);color:#2b1608}
+  #reset-code{flex:1 1 150px;max-width:220px;text-transform:uppercase}
+  #reset-pin{flex:0 1 120px}
 </style>
 </head>
 <body data-mode="annex">
@@ -172,6 +184,20 @@
   <div class="warmth" id="warmth" aria-live="polite"></div>
   <p class="elf" id="elf" aria-live="polite">Grumpy Caretaker on duty. What are we hunting? Speak the title or type it. Slowly. I am old, not deaf.</p>
 
+  <div class="account-bar">
+    <span class="row-label" id="account-label">Memory: guest</span>
+    <input id="account-name" autocomplete="username" placeholder="Your name" aria-label="Account name">
+    <input id="account-pin" type="password" autocomplete="current-password" placeholder="PIN" aria-label="Account PIN">
+    <button type="button" id="join" class="icon-btn" aria-label="Join or sign in" title="Join / sign in"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span class="cap">Join</span></button>
+    <button type="button" id="logout" class="icon-btn" aria-label="Log out" title="Log out" hidden><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg><span class="cap">Log out</span></button>
+    <button type="button" id="forgot" class="link-btn">Forgot PIN?</button>
+  </div>
+  <div class="account-bar" id="reset-bar" hidden>
+    <span class="row-label">Reset:</span>
+    <input id="reset-code" autocomplete="off" placeholder="Recovery code" aria-label="Recovery code">
+    <input id="reset-pin" type="password" autocomplete="new-password" placeholder="New PIN" aria-label="New PIN">
+    <button type="button" id="reset-go" class="icon-btn" aria-label="Reset PIN with recovery code" title="Reset PIN"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 4l3 3M14 7l3 3"/></svg><span class="cap">Reset</span></button>
+  </div>
   <form id="hunt-form">
     <label class="sr" for="entry">Book title, or a spine label near you</label>
     <input id="entry" autocomplete="off" placeholder="Book title…">
@@ -257,7 +283,7 @@ async function huntStep(here){
   warmthEl.textContent=r.band;
   document.body.classList.toggle('warm',r.band==='TOASTY'||r.band==='BLAZING');
   if(r.band==='FOUND'){document.body.classList.add('found');
-    post('/api/memory/hunt',{title:targetTitle,dewey:target});}
+    post('/api/memory/hunt',{title:targetTitle,dewey:target,account:account()});}
   say(r.line);entry.value='';
 }
 document.getElementById('hunt-form').addEventListener('submit',async e=>{
@@ -294,11 +320,46 @@ document.getElementById('speak').addEventListener('click',async e=>{
     elf.textContent='Listening. Speak, then tap Stop. The stacks are tall.';
   }catch{say('No microphone, no listening. Type it.');}
 });
+function account(){try{return localStorage.getItem('shelfElfAccount')||'';}catch{return '';}}
+function showAccount(){const a=account();document.getElementById('account-label').textContent='Memory: '+(a||'guest');
+  document.getElementById('join').querySelector('.cap').textContent=a?'Switch':'Join';
+  document.getElementById('logout').hidden=!a;}
+showAccount();
+document.getElementById('join').addEventListener('click',async()=>{
+  const name=document.getElementById('account-name').value.trim();
+  const pin=document.getElementById('account-pin').value;
+  if(!name){say('A name first. Even the annex keeps a register.');return;}
+  const r=await post('/api/account',{name,pin});
+  if(r.ok){try{localStorage.setItem('shelfElfAccount',r.account);}catch{}
+    document.getElementById('account-pin').value='';showAccount();
+    if(r.recoveryCode){elf.textContent='Registered, '+name+'. Write this recovery code down — it is shown once, and it is the only way back if you forget your PIN: '+r.recoveryCode;}
+    else say('Welcome back, '+name+'. Your memory is where you left it. Mind the artifacts.');}
+  else say(r.error||'The register refuses. Try again.');
+});
+document.getElementById('logout').addEventListener('click',()=>{
+  try{localStorage.removeItem('shelfElfAccount');}catch{}
+  showAccount();say('Signed out. Guest memory until you sign the register again. I shall pretend not to know you.');
+});
+document.getElementById('forgot').addEventListener('click',()=>{
+  const bar=document.getElementById('reset-bar');bar.hidden=!bar.hidden;
+  if(!bar.hidden)say('Name above, recovery code and a new PIN below. No code, no entry — the register is merciless.');
+});
+document.getElementById('reset-go').addEventListener('click',async()=>{
+  const name=document.getElementById('account-name').value.trim();
+  const code=document.getElementById('reset-code').value.trim();
+  const newPin=document.getElementById('reset-pin').value;
+  if(!name){say('Your name in the register row first, then the code.');return;}
+  const r=await post('/api/account/reset',{name,code,newPin});
+  if(r.ok){try{localStorage.setItem('shelfElfAccount',r.account);}catch{}
+    document.getElementById('reset-bar').hidden=true;showAccount();
+    elf.textContent='PIN reset, '+name+'. New recovery code, shown once — write it down: '+r.recoveryCode;}
+  else say(r.error||'The register refuses.');
+});
 document.getElementById('recall').addEventListener('click',async()=>{
   const text=targetTitle||entry.value.trim();
   if(!text){say('Recall what? Knock with a title first, then ask my memory.');return;}
   elf.textContent='Rummaging in the memory stacks...';
-  try{const r=await post('/api/recall',{text});
+  try{const r=await post('/api/recall',{text,account:account()});
     say(r.line||'My memory is empty. Hunt something first, then ask.');}
   catch{say('My memory is not connected. The catalogue will have to do.');}
 });
