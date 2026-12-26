@@ -577,7 +577,7 @@ document.getElementById('profile-refresh').addEventListener('click',async()=>{
   setDrawer(false);
   try{const r=await post('/api/profile/refresh',{});
     if(r.ok){await showProfile();say('Profile reloaded. Hunting under '+r.library+' rules now. The librarian has spoken.');}
-    else say('No shelving profile in Box yet. Standard Dewey rules, then.');}
+    else say('No shelving profile loaded. '+(r.error||'Standard Dewey rules, then.'));}
   catch{say('Box is not answering. Standard Dewey rules, then.');}
 });
 fetch('/api/demo-shelf').then(r=>r.json()).then(({books})=>{
