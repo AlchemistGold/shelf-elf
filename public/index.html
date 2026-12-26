@@ -165,14 +165,17 @@
 const elf=document.getElementById('elf'),warmthEl=document.getElementById('warmth'),
 entry=document.getElementById('entry'),go=document.getElementById('go');
 let target=null,targetTitle=null;
-let voiceAudio=null;
+let voiceAudio=null,saySeq=0;
 function browserSay(text){if('speechSynthesis' in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(text));}}
-async function say(text){elf.textContent=text;
+async function say(text){elf.textContent=text;const seq=++saySeq;
   try{const r=await fetch('/api/speak',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text})});
     if(!r.ok)throw new Error('speak '+r.status);
-    const blob=await r.blob();if(voiceAudio)voiceAudio.pause();
-    voiceAudio=new Audio(URL.createObjectURL(blob));await voiceAudio.play();}
-  catch{browserSay(text);}}
+    const blob=await r.blob();
+    if(seq!==saySeq)return; // a newer line superseded this one; do not talk over it
+    if(!voiceAudio)voiceAudio=new Audio();
+    voiceAudio.pause();voiceAudio.src=URL.createObjectURL(blob);
+    await voiceAudio.play();}
+  catch{if(seq===saySeq)browserSay(text);}}
 async function post(path,body){const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});return r.json();}
 async function resolveTitle(title){
   say('One moment. Consulting the catalogue, since apparently I work here now.');
@@ -197,7 +200,7 @@ async function huntStep(here){
 document.getElementById('hunt-form').addEventListener('submit',async e=>{
   e.preventDefault();const value=entry.value.trim();if(!value)return;
   if(target==='awaiting-number'){target=Number(value.replace('/',''));document.body.classList.add('open');
-    document.getElementById('door-number').textContent=value;entry.value='';
+    document.getElementById('door-number').textContent=value;document.getElementById('door-label').textContent='dewey';document.getElementById('door-title').textContent='';entry.value='';
     entry.placeholder='Read me a spine label near you…';go.textContent='Warmer?';
     say('Very well. Number accepted. Now read me a spine label near you.');return;}
   if(target==null)await resolveTitle(value);else await huntStep(value);
@@ -301,10 +304,9 @@ document.getElementById('scan-stop').addEventListener('click',stopScan);
 document.getElementById('scan').addEventListener('click',async()=>{
   // Unlock audio inside the tap gesture so the caretaker can speak later,
   // when a label confirms without any tap (iOS blocks unprimed playback).
-  try{const ctx=new (window.AudioContext||window.webkitAudioContext)();
-  const osc=ctx.createOscillator(),gain=ctx.createGain();gain.gain.value=0;
-  osc.connect(gain).connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+0.05);
-  await ctx.resume();}catch{}
+  try{if(!voiceAudio)voiceAudio=new Audio();
+  voiceAudio.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+  await voiceAudio.play().catch(()=>{});voiceAudio.pause();}catch{}
   if(target==null||target==='awaiting-number'){say('State the book first. Then we scan. Order matters.');return;}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
     say('This browser will not open a camera. Read me a label instead.');return;}
