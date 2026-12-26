@@ -513,9 +513,11 @@ document.getElementById('scan-stop').addEventListener('click',stopScan);
 document.getElementById('scan').addEventListener('click',async()=>{
   // Unlock audio inside the tap gesture so the caretaker can speak later,
   // when a label confirms without any tap (iOS blocks unprimed playback).
+  // Prime synchronously, never awaited: an awaited play() before the
+  // camera request spends the tap gesture and iOS answers AbortError.
   try{if(!voiceAudio)voiceAudio=new Audio();
   voiceAudio.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
-  await voiceAudio.play().catch(()=>{});voiceAudio.pause();}catch{}
+  const primed=voiceAudio.play();if(primed)primed.then(()=>voiceAudio.pause()).catch(()=>{});}catch{}
   if(target==null||target==='awaiting-number'){say('State the book first. Then we scan. Order matters.');return;}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
     say('This browser will not open a camera. Read me a label instead.');return;}
@@ -527,10 +529,15 @@ document.getElementById('scan').addEventListener('click',async()=>{
     try{
       scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false});
     }catch(e){
-      if(e&&e.name==='OverconstrainedError')scanStream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
-      else throw e;
+      // iOS answers AbortError when the camera hardware is still settling
+      // (e.g. just after the microphone) — retry plain, once, after a beat.
+      if(e&&(e.name==='OverconstrainedError'||e.name==='AbortError')){
+        await new Promise(r=>setTimeout(r,500));
+        scanStream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+      }else throw e;
     }
-    scanVideo.srcObject=scanStream;await scanVideo.play();
+    scanVideo.srcObject=scanStream;
+    try{await scanVideo.play();}catch{/* frames arrive anyway; play() aborts are not fatal */}
   }catch(e){stopScan();
     say(e&&e.name==='NotAllowedError'
       ?'The camera is refused for this site. Tap the aA in the address bar, Website Settings, and set Camera to Allow. Then knock again.'

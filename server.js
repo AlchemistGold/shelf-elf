@@ -268,32 +268,39 @@ async function fetchCover(title) {
   return cover;
 }
 async function resolveTitle(title) {
-  const demo = findInDemo(title);
-  if (demo) {
-    return { found: true, source: 'demo-shelf', ...demo, deweyLabel: formatDewey(demo.dewey), cover: await fetchCover(demo.title) };
-  }
-  const url =
-    'https://openlibrary.org/search.json?limit=5&fields=title,author_name,ddc,first_publish_year,cover_i,isbn&title=' +
-    encodeURIComponent(title);
-  const response = await fetch(url, { headers: { 'user-agent': 'ShelfElf/0.1 (Hack-mas entry)' }, signal: AbortSignal.timeout(8000) });
-  if (!response.ok) throw new Error(`Open Library answered ${response.status}`);
-  const data = await response.json();
-  const docs = Array.isArray(data.docs) ? data.docs : [];
-  for (const doc of docs) {
-    const dewey = parseDewey(Array.isArray(doc.ddc) ? doc.ddc[0] : doc.ddc);
-    if (dewey != null) {
-      return {
-        found: true,
-        source: 'open-library',
-        title: doc.title,
-        author: Array.isArray(doc.author_name) ? doc.author_name[0] : null,
-        dewey,
-        deweyLabel: formatDewey(dewey),
-        cover: coverUrl(doc),
-      };
+  // Spoken titles arrive with trailing clauses ("The God Equation.
+  // National Geographic.") — try the full phrase, then the first clause.
+  const variants = [...new Set([title, title.split('.')[0].trim(), title.replace(/[.!?]+$/, '').trim()])].filter(Boolean);
+  let candidates = [];
+  for (const variant of variants) {
+    const demo = findInDemo(variant);
+    if (demo) {
+      return { found: true, source: 'demo-shelf', ...demo, deweyLabel: formatDewey(demo.dewey), cover: await fetchCover(demo.title) };
+    }
+    const url =
+      'https://openlibrary.org/search.json?limit=5&fields=title,author_name,ddc,first_publish_year,cover_i,isbn&title=' +
+      encodeURIComponent(variant);
+    const response = await fetch(url, { headers: { 'user-agent': 'ShelfElf/0.1 (Hack-mas entry)' }, signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error(`Open Library answered ${response.status}`);
+    const data = await response.json();
+    const docs = Array.isArray(data.docs) ? data.docs : [];
+    if (!candidates.length) candidates = docs.map((d) => d.title).slice(0, 3);
+    for (const doc of docs) {
+      const dewey = parseDewey(Array.isArray(doc.ddc) ? doc.ddc[0] : doc.ddc);
+      if (dewey != null) {
+        return {
+          found: true,
+          source: 'open-library',
+          title: doc.title,
+          author: Array.isArray(doc.author_name) ? doc.author_name[0] : null,
+          dewey,
+          deweyLabel: formatDewey(dewey),
+          cover: coverUrl(doc),
+        };
+      }
     }
   }
-  return { found: false, source: 'open-library', title, candidates: docs.map((d) => d.title).slice(0, 3) };
+  return { found: false, source: 'open-library', title, candidates };
 }
 
 const server = http.createServer(async (req, res) => {
@@ -416,7 +423,8 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 501, { error: 'Deepgram connector unreachable; client falls back to browser speech.' });
       }
       const response = await fetch(
-        `${gateway}/v1/listen?model=${encodeURIComponent(STT_MODEL)}&smart_format=true&punctuate=true`,
+        `${gateway}/v1/listen?model=${encodeURIComponent(STT_MODEL)}&smart_format=true&punctuate=true` +
+          DEMO_SHELF.map((b) => `&keyterm=${encodeURIComponent(b.title)}`).join(''),
         {
           method: 'POST',
           headers: { 'content-type': req.headers['content-type'] || 'audio/webm' },
