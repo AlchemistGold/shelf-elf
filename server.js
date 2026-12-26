@@ -165,13 +165,34 @@ function readBody(req) {
   });
 }
 
+const coverCache = new Map();
+function coverUrl(doc) {
+  if (doc && doc.cover_i) return `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg`;
+  const isbn = doc && Array.isArray(doc.isbn) ? doc.isbn[0] : null;
+  return isbn ? `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg` : null;
+}
+async function fetchCover(title) {
+  if (coverCache.has(title)) return coverCache.get(title);
+  let cover = null;
+  try {
+    const url = 'https://openlibrary.org/search.json?limit=3&fields=title,cover_i,isbn&title=' +
+      encodeURIComponent(title);
+    const response = await fetch(url, { headers: { 'user-agent': 'ShelfElf/0.1 (Hack-mas entry)' } });
+    if (response.ok) {
+      const data = await response.json();
+      for (const doc of data.docs || []) { cover = coverUrl(doc); if (cover) break; }
+    }
+  } catch { /* the door stays wooden */ }
+  coverCache.set(title, cover);
+  return cover;
+}
 async function resolveTitle(title) {
   const demo = findInDemo(title);
   if (demo) {
-    return { found: true, source: 'demo-shelf', ...demo, deweyLabel: formatDewey(demo.dewey) };
+    return { found: true, source: 'demo-shelf', ...demo, deweyLabel: formatDewey(demo.dewey), cover: await fetchCover(demo.title) };
   }
   const url =
-    'https://openlibrary.org/search.json?limit=5&fields=title,author_name,ddc,first_publish_year&title=' +
+    'https://openlibrary.org/search.json?limit=5&fields=title,author_name,ddc,first_publish_year,cover_i,isbn&title=' +
     encodeURIComponent(title);
   const response = await fetch(url, { headers: { 'user-agent': 'ShelfElf/0.1 (Hack-mas entry)' } });
   if (!response.ok) throw new Error(`Open Library answered ${response.status}`);
@@ -187,6 +208,7 @@ async function resolveTitle(title) {
         author: Array.isArray(doc.author_name) ? doc.author_name[0] : null,
         dewey,
         deweyLabel: formatDewey(dewey),
+        cover: coverUrl(doc),
       };
     }
   }
