@@ -67,3 +67,15 @@ The memory endpoint returns only the asking account's hunts; account records
 account endpoints are rate-limited per IP so a public elf cannot be used to
 drain connector quota, and outbound catalogue/gateway calls time out instead
 of hanging a hunt.
+
+## Local Shelving Profile (Box)
+
+Libraries customize Dewey: edition and truncation, prefixes as separate
+sequences (YA, J, FIC, GN, REF, LP), local modifications, Cutter style,
+and which ranges live in which aisle. That customization is one JSON
+document a librarian authors in Box (`shelving-profile.json`, example in
+`shelving-profile.example.json`); Shelf Elf reads it through the Box
+connector gateway — list and download only, token never on the Sprite —
+and hunts by that library's rules: sequence first, then numeric order.
+Edit the document in Box, tap Reload in the menu, and the elf follows
+the new rules. Without Box, standard Dewey rules apply.

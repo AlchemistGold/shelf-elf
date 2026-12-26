@@ -54,6 +54,8 @@ async function connectorGateway(provider, override) {
   return gatewayCache[provider];
 }
 const deepgramGateway = () => connectorGateway('deepgram', DEEPGRAM_GATEWAY_OVERRIDE);
+const BOX_GATEWAY_OVERRIDE = process.env.BOX_GATEWAY_URL || '';
+const boxGateway = () => connectorGateway('box', BOX_GATEWAY_OVERRIDE);
 
 // Pinecone is the elf's semantic memory, also through the connector
 // gateway: hunted books are embedded with Pinecone's hosted model and
@@ -267,6 +269,49 @@ async function fetchCover(title) {
   coverCache.set(title, cover);
   return cover;
 }
+
+// Local Shelving Profile, read from Box through the connector gateway.
+// A librarian authors one JSON document (edition, prefixes, local
+// modifications, range map); the elf reads it and hunts by that
+// library's rules. Read-only: list and download, never upload.
+let shelvingProfile = null;
+async function loadShelvingProfile() {
+  const gateway = await boxGateway();
+  const list = async (folderId) => {
+    const r = await fetch(`${gateway}/2.0/folders/${folderId}/items`, { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error(`Box list answered ${r.status}`);
+    return (await r.json()).entries || [];
+  };
+  let entries = await list('0');
+  let file = entries.find((e) => e.type === 'file' && e.name === 'shelving-profile.json');
+  if (!file) {
+    for (const folder of entries.filter((e) => e.type === 'folder')) {
+      const inner = await list(folder.id);
+      file = inner.find((e) => e.type === 'file' && e.name === 'shelving-profile.json');
+      if (file) break;
+    }
+  }
+  if (!file) throw new Error('No shelving-profile.json in Box');
+  const r = await fetch(`${gateway}/2.0/files/${file.id}/content`, { signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(`Box download answered ${r.status}`);
+  shelvingProfile = await r.json();
+  return shelvingProfile;
+}
+function profileGuidance(dewey) {
+  if (!shelvingProfile || dewey == null) return null;
+  for (const mod of shelvingProfile.modifications || []) {
+    if (dewey >= mod.range[0] && dewey <= mod.range[1]) {
+      return { sequence: mod.sequence || null, location: mod.location, rule: mod.rule };
+    }
+  }
+  for (const range of shelvingProfile.ranges || []) {
+    if (dewey >= range.range[0] && dewey <= range.range[1]) {
+      return { sequence: null, location: range.location, rule: null };
+    }
+  }
+  return null;
+}
+
 async function resolveTitle(title) {
   // Spoken titles arrive with trailing clauses ("The God Equation.
   // National Geographic.") — try the full phrase, then the first clause.
@@ -324,6 +369,18 @@ const server = http.createServer(async (req, res) => {
       const hunts = (loadMemory().hunts || []).filter((h) => accountSlug(h.account || '') === slug);
       return sendJson(res, 200, { hunts });
     }
+    if (req.method === 'GET' && url.pathname === '/api/profile') {
+      if (!shelvingProfile) { try { await loadShelvingProfile(); } catch { /* no Box profile yet */ } }
+      return sendJson(res, 200, { profile: shelvingProfile });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/profile/refresh') {
+      try {
+        const profile = await loadShelvingProfile();
+        return sendJson(res, 200, { ok: true, library: profile.library });
+      } catch (err) {
+        return sendJson(res, 501, { error: `Box profile unreachable: ${err.message}` });
+      }
+    }
     if (req.method === 'POST' && url.pathname === '/api/resolve') {
       const { title } = JSON.parse((await readBody(req)).toString('utf8') || '{}');
       if (!title || !String(title).trim()) return sendJson(res, 400, { error: 'title is required' });
@@ -331,17 +388,26 @@ const server = http.createServer(async (req, res) => {
       const line = result.found
         ? CARETAKER_LINES.resolved(result.title, result.deweyLabel)
         : CARETAKER_LINES.unresolved(result.title);
-      return sendJson(res, 200, { ...result, note: result.found ? shelvingNote(result.dewey) : null, line });
+      const guidance = result.found ? profileGuidance(result.dewey) : null;
+      const profileNote = guidance
+        ? `Under ${shelvingProfile.library} rules${guidance.rule ? ` (${guidance.rule})` : ''}, it lives in ${guidance.location}${guidance.sequence ? `, sequence ${guidance.sequence}` : ''}.`
+        : null;
+      return sendJson(res, 200, { ...result, note: result.found ? shelvingNote(result.dewey) : null, profileNote, sequence: guidance ? guidance.sequence : null, line });
     }
     if (req.method === 'POST' && url.pathname === '/api/hunt') {
-      const { target, here } = JSON.parse((await readBody(req)).toString('utf8') || '{}');
+      const { target, here, sequence } = JSON.parse((await readBody(req)).toString('utf8') || '{}');
       const targetDewey = parseDewey(target);
-      const hereDewey = parseDewey(here);
+      const hereDewey = parseDewey(String(here).replace(/^\s*[A-Za-z]{1,4}\s+/, ''));
       if (targetDewey == null || hereDewey == null) {
         return sendJson(res, 400, { error: 'target and here must be Dewey numbers' });
       }
       const result = warmth(targetDewey, hereDewey);
-      const line = `${CARETAKER_LINES.hunt[result.band]} ${CARETAKER_LINES.direction[result.direction]}`;
+      let line = `${CARETAKER_LINES.hunt[result.band]} ${CARETAKER_LINES.direction[result.direction]}`;
+      const herePrefix = (String(here).match(/^\s*([A-Za-z]{1,4})\b/) || [])[1];
+      if (shelvingProfile && sequence && herePrefix && herePrefix.toUpperCase() !== String(sequence).toUpperCase()) {
+        const seq = (shelvingProfile.prefixes || []).find((x) => x.prefix === String(sequence).toUpperCase());
+        line = `Wrong sequence. That label says ${herePrefix.toUpperCase()}; your book lives in ${String(sequence).toUpperCase()}${seq ? `, ${seq.location}` : ''}. ${line}`;
+      }
       return sendJson(res, 200, { ...result, line });
     }
     if (req.method === 'POST' && url.pathname === '/api/scan') {

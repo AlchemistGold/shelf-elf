@@ -172,11 +172,13 @@
   <p class="drawer-memory" id="drawer-memory">Memory: guest</p>
   <button type="button" class="drawer-link" data-view="hunt">Hunt the shelves</button>
   <button type="button" class="drawer-link" data-view="account">Account &amp; memory</button>
+  <button type="button" class="drawer-link" id="profile-refresh">Reload shelving profile (Box)</button>
 </nav>
 <main id="view-hunt">
   <div class="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <h1>Shelf Elf</h1>
   <p class="tagline">Bah, humbug — now stop touching the artifacts. State the book.</p>
+  <p class="tagline" id="profile-line" hidden></p>
 
   <div class="stage" aria-hidden="true">
     <div class="book b1">910</div><div class="book b2">813</div><div class="book b3">523</div>
@@ -266,7 +268,7 @@
 <script>
 const elf=document.getElementById('elf'),warmthEl=document.getElementById('warmth'),
 entry=document.getElementById('entry'),go=document.getElementById('go');
-let target=null,targetTitle=null,lastDistance=null;
+let target=null,targetTitle=null,lastDistance=null,targetSequence=null;
 let voiceAudio=null,saySeq=0;
 function browserSay(text){if('speechSynthesis' in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(text));}}
 const audioCache=new Map();
@@ -286,7 +288,22 @@ async function say(text){if(!document.getElementById('view-account').hidden)docu
   catch{if(seq===saySeq)browserSay(text);}}
 // Keep the Sprite awake while the page is open so lines do not pay wake-up
 // latency; it sleeps again on its own once the page closes.
-setInterval(()=>{if(!document.hidden)fetch('/api/demo-shelf').catch(()=>{});},20000);
+setInterval(()=>{if(!document.hidden)async function showProfile(){
+  try{const {profile}=await (await fetch('/api/profile')).json();
+    const el=document.getElementById('profile-line');
+    if(profile){el.hidden=false;el.textContent='Hunting under '+profile.library+' rules, read from Box.';}
+    else el.hidden=true;
+  }catch{}
+}
+showProfile();
+document.getElementById('profile-refresh').addEventListener('click',async()=>{
+  setDrawer(false);
+  try{const r=await post('/api/profile/refresh',{});
+    if(r.ok){await showProfile();say('Profile reloaded. Hunting under '+r.library+' rules now. The librarian has spoken.');}
+    else say('No shelving profile in Box yet. Standard Dewey rules, then.');}
+  catch{say('Box is not answering. Standard Dewey rules, then.');}
+});
+fetch('/api/demo-shelf').catch(()=>{});},20000);
 // Prefetch the lines he says over and over, one at a time, in the background.
 (async()=>{const lines=[
  'Annex Artifact sweater. I shall pretend this is dignified.',
@@ -309,11 +326,11 @@ async function resolveTitle(title){
     if(r.cover){door.style.backgroundImage='linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.25)),url("'+r.cover+'")';door.classList.add('has-cover');}
     else{door.style.backgroundImage='';door.classList.remove('has-cover');}
     entry.value='';lastDistance=null;entry.placeholder='Read me a spine label near you…';go.setAttribute('aria-label','Warmer? Check this label');go.title='Warmer?';
-    say(r.line+(r.note?' '+r.note:''));}
+    targetSequence=r.sequence||null;say(r.line+(r.profileNote?' '+r.profileNote:(r.note?' '+r.note:'')));}
   else{say(r.line);entry.placeholder='Call number from your catalogue…';go.querySelector('.cap').textContent='Use it';target='awaiting-number';}
 }
 async function huntStep(here){
-  const r=await post('/api/hunt',{target,here});
+  const r=await post('/api/hunt',{target,here,sequence:targetSequence});
   if(r.error){say('That is not a spine label I recognise. Numbers, please. I collect them.');return;}
   warmthEl.textContent=r.band;
   document.body.classList.toggle('warm',r.band==='TOASTY'||r.band==='BLAZING');
@@ -438,7 +455,7 @@ document.getElementById('recall').addEventListener('click',async()=>{
   catch{say('My memory is not connected. The catalogue will have to do.');}
 });
 document.getElementById('backdoor').addEventListener('click',()=>{
-  target=null;targetTitle=null;lastDistance=null;warmthEl.textContent='';document.body.classList.remove('open','found','warm');
+  target=null;targetTitle=null;lastDistance=null;targetSequence=null;warmthEl.textContent='';document.body.classList.remove('open','found','warm');
   document.getElementById('door-number').textContent='?';document.getElementById('door-title').textContent='knock with a title';
   document.getElementById('door-label').textContent='the magic door';
   const door=document.getElementById('door');door.style.backgroundImage='';door.classList.remove('has-cover');
@@ -562,6 +579,21 @@ document.getElementById('scan').addEventListener('click',async()=>{
     say('Scanning. Hold the labels in the band and keep still. I am reading, not admiring.');
     scanFrame();
   }catch{stopScan();say('The reading glasses would not load. Check the connection and scan again.');}
+});
+async function showProfile(){
+  try{const {profile}=await (await fetch('/api/profile')).json();
+    const el=document.getElementById('profile-line');
+    if(profile){el.hidden=false;el.textContent='Hunting under '+profile.library+' rules, read from Box.';}
+    else el.hidden=true;
+  }catch{}
+}
+showProfile();
+document.getElementById('profile-refresh').addEventListener('click',async()=>{
+  setDrawer(false);
+  try{const r=await post('/api/profile/refresh',{});
+    if(r.ok){await showProfile();say('Profile reloaded. Hunting under '+r.library+' rules now. The librarian has spoken.');}
+    else say('No shelving profile in Box yet. Standard Dewey rules, then.');}
+  catch{say('Box is not answering. Standard Dewey rules, then.');}
 });
 fetch('/api/demo-shelf').then(r=>r.json()).then(({books})=>{
   const demo=document.getElementById('demo');
