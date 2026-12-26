@@ -1,6 +1,23 @@
 'use strict';
 
 const speakCache = new Map(); // repeated caretaker lines speak instantly
+
+// Per-IP rate limits so a public elf cannot be used to drain the
+// Deepgram/Pinecone quota. Generous for a human hunt, rude to a script.
+const RATE_LIMITS = { '/api/speak': 60, '/api/listen': 20, '/api/recall': 30, '/api/resolve': 60 };
+const rateBuckets = new Map();
+function rateLimited(req, pathname) {
+  const limit = pathname.startsWith('/api/account') ? 20 : RATE_LIMITS[pathname];
+  if (!limit) return false;
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+  const key = `${ip} ${pathname.startsWith('/api/account') ? '/api/account' : pathname}`;
+  const now = Date.now();
+  const bucket = (rateBuckets.get(key) || []).filter((t) => now - t < 60000);
+  bucket.push(now);
+  rateBuckets.set(key, bucket);
+  if (rateBuckets.size > 5000) rateBuckets.clear();
+  return bucket.length > limit;
+}
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -27,7 +44,7 @@ const gatewayCache = {};
 async function connectorGateway(provider, override) {
   if (override) return override.replace(/\/$/, '');
   if (gatewayCache[provider]) return gatewayCache[provider];
-  const response = await fetch(GATEWAY_LIST_URL);
+  const response = await fetch(GATEWAY_LIST_URL, { signal: AbortSignal.timeout(5000) });
   if (!response.ok) throw new Error(`gateway list answered ${response.status}`);
   const data = await response.json();
   const connections = Array.isArray(data.connections) ? data.connections : [];
@@ -241,7 +258,7 @@ async function fetchCover(title) {
   try {
     const url = 'https://openlibrary.org/search.json?limit=3&fields=title,cover_i,isbn&title=' +
       encodeURIComponent(title);
-    const response = await fetch(url, { headers: { 'user-agent': 'ShelfElf/0.1 (Hack-mas entry)' } });
+    const response = await fetch(url, { headers: { 'user-agent': 'ShelfElf/0.1 (Hack-mas entry)' }, signal: AbortSignal.timeout(8000) });
     if (response.ok) {
       const data = await response.json();
       for (const doc of data.docs || []) { cover = coverUrl(doc); if (cover) break; }
@@ -258,7 +275,7 @@ async function resolveTitle(title) {
   const url =
     'https://openlibrary.org/search.json?limit=5&fields=title,author_name,ddc,first_publish_year,cover_i,isbn&title=' +
     encodeURIComponent(title);
-  const response = await fetch(url, { headers: { 'user-agent': 'ShelfElf/0.1 (Hack-mas entry)' } });
+  const response = await fetch(url, { headers: { 'user-agent': 'ShelfElf/0.1 (Hack-mas entry)' }, signal: AbortSignal.timeout(8000) });
   if (!response.ok) throw new Error(`Open Library answered ${response.status}`);
   const data = await response.json();
   const docs = Array.isArray(data.docs) ? data.docs : [];
@@ -282,6 +299,9 @@ async function resolveTitle(title) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   try {
+    if (req.method === 'POST' && rateLimited(req, url.pathname)) {
+      return sendJson(res, 429, { error: 'Slow down. Even the annex has a queue.' });
+    }
     if (req.method === 'GET' && url.pathname === '/') {
       const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
@@ -291,7 +311,11 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { books: DEMO_SHELF });
     }
     if (req.method === 'GET' && url.pathname === '/api/memory') {
-      return sendJson(res, 200, loadMemory());
+      // Only the asking account's hunts leave the Sprite. Account records
+      // (PIN and recovery hashes) never do.
+      const slug = accountSlug(url.searchParams.get('account') || '');
+      const hunts = (loadMemory().hunts || []).filter((h) => accountSlug(h.account || '') === slug);
+      return sendJson(res, 200, { hunts });
     }
     if (req.method === 'POST' && url.pathname === '/api/resolve') {
       const { title } = JSON.parse((await readBody(req)).toString('utf8') || '{}');

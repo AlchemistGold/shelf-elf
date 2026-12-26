@@ -59,3 +59,11 @@ Found books are embedded with Pinecone's hosted `multilingual-e5-large` model an
 ## Accounts
 
 A name plus a PIN claims a private Pinecone namespace, so each hunter's recall searches only their own memory; guests share the default namespace. Registration issues a one-time recovery code (shown once, stored only as a salted hash) that resets a forgotten PIN and rotates itself. Log out returns the browser to guest memory.
+
+## Hardening
+
+The memory endpoint returns only the asking account's hunts; account records
+(PIN and recovery hashes) never leave the Sprite. Voice, recall, resolve, and
+account endpoints are rate-limited per IP so a public elf cannot be used to
+drain connector quota, and outbound catalogue/gateway calls time out instead
+of hanging a hunt.

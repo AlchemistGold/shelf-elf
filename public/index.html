@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shelf Elf — Grumpy Caretaker on duty</title>
+<meta name="description" content="A gloriously tacky personal agent that talks you warmer and colder to a real book on a real shelf. Fly.io Hack-mas 2026.">
+<meta name="theme-color" content="#5d0b18">
+<meta property="og:title" content="Shelf Elf">
+<meta property="og:description" content="Bah, humbug — now stop touching the artifacts. State the book.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%237a1020'/%3E%3Cpath d='M7 21V6a5 5 0 0 1 10 0v15z' fill='%23f0b429'/%3E%3Ccircle cx='14.5' cy='13' r='1.4' fill='%232b1608'/%3E%3C/svg%3E">
 <style>
   :root{
     --knit:#7a1020; --knit2:#5d0b18; --trim:#f3d27a; --cream:#fff6dd;
@@ -261,7 +266,7 @@
 <script>
 const elf=document.getElementById('elf'),warmthEl=document.getElementById('warmth'),
 entry=document.getElementById('entry'),go=document.getElementById('go');
-let target=null,targetTitle=null;
+let target=null,targetTitle=null,lastDistance=null;
 let voiceAudio=null,saySeq=0;
 function browserSay(text){if('speechSynthesis' in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(text));}}
 const audioCache=new Map();
@@ -303,7 +308,7 @@ async function resolveTitle(title){
     const door=document.getElementById('door');
     if(r.cover){door.style.backgroundImage='linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.25)),url("'+r.cover+'")';door.classList.add('has-cover');}
     else{door.style.backgroundImage='';door.classList.remove('has-cover');}
-    entry.value='';entry.placeholder='Read me a spine label near you…';go.setAttribute('aria-label','Warmer? Check this label');go.title='Warmer?';
+    entry.value='';lastDistance=null;entry.placeholder='Read me a spine label near you…';go.setAttribute('aria-label','Warmer? Check this label');go.title='Warmer?';
     say(r.line+(r.note?' '+r.note:''));}
   else{say(r.line);entry.placeholder='Call number from your catalogue…';go.querySelector('.cap').textContent='Use it';target='awaiting-number';}
 }
@@ -314,7 +319,15 @@ async function huntStep(here){
   document.body.classList.toggle('warm',r.band==='TOASTY'||r.band==='BLAZING');
   if(r.band==='FOUND'){document.body.classList.add('found');
     post('/api/memory/hunt',{title:targetTitle,dewey:target,account:account()});}
-  say(r.line);entry.value='';
+  const dist=Math.abs(Number(target)-parseFloat(here));
+  let progress='';
+  if(r.band!=='FOUND'&&Number.isFinite(dist)&&lastDistance!=null){
+    if(dist<lastDistance-0.0001)progress=' Closer. Keep going.';
+    else if(dist>lastDistance+0.0001)progress=' Further. Wrong way, naturally.';
+    else progress=' Same distance. The shelf is mocking you.';
+  }
+  if(Number.isFinite(dist))lastDistance=dist;
+  say(r.line+progress);entry.value='';
 }
 document.getElementById('hunt-form').addEventListener('submit',async e=>{
   e.preventDefault();const value=entry.value.trim();if(!value)return;
@@ -408,8 +421,8 @@ async function showView(view){
   document.getElementById('view-account').hidden=view!=='account';
   setDrawer(false);window.scrollTo(0,0);
   if(view==='account'){
-    try{const m=await (await fetch('/api/memory')).json();
-      const mine=(m.hunts||[]).filter(h=>(h.account||'')===account()).slice(-12).reverse();
+    try{const m=await (await fetch('/api/memory?account='+encodeURIComponent(account()))).json();
+      const mine=(m.hunts||[]).slice(-12).reverse();
       document.getElementById('hunt-list').innerHTML=mine.length
         ?mine.map(h=>'<li>'+String(h.title||'Unknown').replace(/</g,'&lt;')+' — Dewey '+h.dewey+'</li>').join('')
         :'<li>Nothing yet. The shelves await.</li>';}catch{}
@@ -425,7 +438,7 @@ document.getElementById('recall').addEventListener('click',async()=>{
   catch{say('My memory is not connected. The catalogue will have to do.');}
 });
 document.getElementById('backdoor').addEventListener('click',()=>{
-  target=null;targetTitle=null;warmthEl.textContent='';document.body.classList.remove('open','found','warm');
+  target=null;targetTitle=null;lastDistance=null;warmthEl.textContent='';document.body.classList.remove('open','found','warm');
   document.getElementById('door-number').textContent='?';document.getElementById('door-title').textContent='knock with a title';
   document.getElementById('door-label').textContent='the magic door';
   const door=document.getElementById('door');door.style.backgroundImage='';door.classList.remove('has-cover');
