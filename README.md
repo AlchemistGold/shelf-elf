@@ -1,0 +1,49 @@
+# Shelf Elf
+
+A gloriously tacky personal agent that talks you warmer and colder to a
+real book on a real shelf. Built during Fly.io Hack-mas, 26 December 2026
+to 1 January 2027, to run on a Fly.io Sprite with a Sprites connector.
+
+The sweater is the interface: a Magic Door that reveals the book's Dewey
+call number lit gold, flying books that speed up as you get warmer,
+Excalibur in a snowdrift that rises when the book is found, and a
+miniature back door for reset. The default voice is the Grumpy Caretaker,
+who would like you to stop touching the artifacts.
+
+Audio-first by design: every state change is spoken, warmth is never
+colour alone, and a one-tap Sensible Sweater toggle strips the tackiness
+to large high-contrast type without changing the guidance.
+
+## How it works
+
+1. Speak or type a title. The agent resolves it to a Dewey call number
+   (built-in demo shelf first, then Open Library). If no number is on
+   record, it says so and asks for the number from your catalogue — it
+   never invents one.
+2. Read a nearby spine label aloud or type it. The agent answers with
+   warmth (FREEZING / CHILLY / TOASTY / BLAZING / FOUND) and direction
+   in shelf order.
+3. Hunts, sweater mode and a to-be-read list are remembered on the
+   Sprite's disk.
+
+Voice runs through the Deepgram Sprites connector (speech-to-text and
+text-to-speech via Fly's gateway, so the API key never enters the
+Sprite), with browser speech as fallback until the connector is wired.
+
+## Run it
+
+```sh
+npm test
+npm start   # http://localhost:8080
+```
+
+No dependencies; Node 20 or newer.
+
+## Honest limits
+
+- Dewey distance is shelf order, not physical distance; warmth words say
+  how close in the sequence, not how many steps.
+- Many libraries shelve fiction by author surname, not number. The elf
+  says so when a title lands in the 800s.
+- A built-in demo shelf of real books with real Dewey classes runs the
+  full loop anywhere, for judges who are not standing in a library.

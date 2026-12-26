@@ -1,0 +1,1 @@
+{"description":"Shelf Elf: a gloriously tacky personal agent that talks you warmer and colder to a real book on a real shelf. Fly.io Hack-mas 2026 entry.","engines":{"node":">=20"},"name":"shelf-elf","private":true,"scripts":{"start":"node server.js","test":"node --test test/lib.test.js"},"type":"commonjs","version":"0.1.0"}

@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shelf Elf — Grumpy Caretaker on duty</title>
+<style>
+  :root{
+    --knit:#7a1020; --knit2:#5d0b18; --trim:#f3d27a; --cream:#fff6dd;
+    --green:#14532d; --gold:#ffcf4d; --ink:#2b1608;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; color:var(--cream);
+    font-family:Georgia,'Times New Roman',serif;
+    background:
+      repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 3px, transparent 3px 9px),
+      repeating-linear-gradient(90deg, rgba(0,0,0,.14) 0 4px, transparent 4px 11px),
+      linear-gradient(160deg, var(--knit), var(--knit2));
+  }
+  body[data-mode="overload"]{--knit:#b3001b;--knit2:#0b6e2f}
+  body[data-mode="plaid"]{--knit:#274156;--knit2:#6d1f2c}
+  body[data-mode="grumpy"]{--knit:#3a332a;--knit2:#241f19;--trim:#cbbfa5}
+  body[data-mode="heist"]{--knit:#111318;--knit2:#050607;--trim:#d7dde8}
+  .band{
+    text-align:center; padding:.55rem; letter-spacing:.35em; font-weight:bold;
+    color:var(--ink); background:repeating-linear-gradient(90deg,var(--trim) 0 26px,var(--green) 26px 52px,var(--cream) 52px 78px);
+    border-bottom:6px solid rgba(0,0,0,.35);
+  }
+  main{max-width:860px;margin:0 auto;padding:1rem 1rem 3rem;text-align:center;position:relative}
+  h1{font-size:clamp(2.4rem,8vw,4.5rem);margin:.4rem 0 0;text-shadow:3px 3px 0 rgba(0,0,0,.45)}
+  .tagline{font-style:italic;margin:.2rem 0 1rem}
+  .lights{display:flex;justify-content:space-between;padding:0 .4rem}
+  .lights i{width:14px;height:14px;border-radius:50%;background:var(--gold);box-shadow:0 0 14px 5px rgba(255,207,77,.75)}
+  .lights i:nth-child(3n){background:#ff5d5d;box-shadow:0 0 14px 5px rgba(255,93,93,.7)}
+  .lights i:nth-child(3n+1){background:#6ee7a0;box-shadow:0 0 14px 5px rgba(110,231,160,.7)}
+  @media (prefers-reduced-motion:no-preference){
+    .lights i{animation:twinkle 1.6s infinite alternate}
+    .lights i:nth-child(even){animation-delay:.8s}
+    @keyframes twinkle{from{opacity:.45}to{opacity:1}}
+    .book{animation:orbit 5s ease-in-out infinite alternate}
+    .book.b2{animation-duration:6.5s;animation-delay:-2s}
+    .book.b3{animation-duration:4.2s;animation-delay:-1s}
+    body.warm .book{animation-duration:1.6s}
+    @keyframes orbit{from{transform:translateY(-8px) rotate(-7deg)}to{transform:translateY(14px) rotate(7deg)}}
+  }
+  .stage{position:relative;margin:1rem auto;max-width:560px;min-height:340px}
+  .book{
+    position:absolute;width:64px;height:86px;border:4px solid rgba(0,0,0,.5);border-radius:4px 10px 10px 4px;
+    background:linear-gradient(90deg,#8a5a2b 0 10px,#1d4ed8 10px);color:#fff;font-size:.62rem;
+    display:flex;align-items:center;justify-content:center;padding:.3rem;z-index:3;
+  }
+  .book.b1{left:2%;top:8%} .book.b2{right:2%;top:4%;background:linear-gradient(90deg,#8a5a2b 0 10px,#15803d 10px)}
+  .book.b3{right:9%;bottom:6%;background:linear-gradient(90deg,#8a5a2b 0 10px,#b91c1c 10px)}
+  .door{
+    margin:0 auto;width:min(300px,78vw);height:340px;border:14px solid #5b3413;border-bottom:none;
+    border-radius:150px 150px 0 0;background:linear-gradient(180deg,#7c4a1e,#5b3413);
+    position:relative;overflow:hidden;box-shadow:inset 0 0 0 6px rgba(255,207,77,.35),0 18px 40px rgba(0,0,0,.45);
+  }
+  .door .glow{
+    position:absolute;inset:0;background:radial-gradient(circle at 50% 42%,rgba(255,220,120,.95),rgba(255,160,40,.35) 55%,transparent 75%);
+    opacity:.25;transition:opacity .6s;
+  }
+  body.open .door .glow{opacity:1}
+  .door .number{
+    position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    color:var(--ink);padding:1rem;
+  }
+  .door .number strong{font-size:clamp(2.6rem,10vw,4.2rem);line-height:1}
+  .door .number span{font-style:italic}
+  .sword{position:absolute;left:-6px;bottom:0;width:150px;height:190px;z-index:4;pointer-events:none}
+  .sword .drift{position:absolute;bottom:0;left:0;width:150px;height:56px;background:#fff;border-radius:50% 50% 12px 12px;box-shadow:inset -12px -10px 0 #dbeafe}
+  .sword .blade{
+    position:absolute;left:70px;bottom:34px;width:12px;height:118px;background:linear-gradient(90deg,#94a3b8,#f8fafc,#64748b);
+    transform:rotate(14deg);transform-origin:bottom;transition:transform .8s;
+  }
+  body.found .sword .blade{transform:rotate(14deg) translateY(-34px)}
+  .sword .hat{
+    position:absolute;left:74px;bottom:138px;width:44px;height:34px;background:#dc2626;
+    clip-path:polygon(0 100%,100% 100%,58% 0);border-bottom:9px solid #fff;transform:rotate(14deg);
+  }
+  .warmth{
+    font-size:clamp(1.8rem,7vw,3rem);font-weight:bold;letter-spacing:.28em;margin:.6rem 0;
+    color:var(--trim);text-shadow:2px 2px 0 rgba(0,0,0,.5);min-height:1.2em;
+  }
+  .elf{
+    background:rgba(0,0,0,.42);border:3px dashed var(--trim);border-radius:16px;
+    padding:1rem;font-size:1.15rem;line-height:1.5;max-width:680px;margin:0 auto 1rem;
+  }
+  form{display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap}
+  input{
+    font:inherit;font-size:1.1rem;padding:.8rem 1rem;border-radius:12px;border:3px solid var(--trim);
+    min-width:min(420px,88vw);color:var(--ink);background:var(--cream);
+  }
+  button{
+    font:inherit;font-weight:bold;padding:.8rem 1.1rem;border-radius:12px;cursor:pointer;
+    border:3px solid rgba(0,0,0,.5);background:var(--gold);color:var(--ink);
+  }
+  button:focus-visible,input:focus-visible{outline:4px solid #fff;outline-offset:2px}
+  .rail{display:flex;gap:.45rem;justify-content:center;flex-wrap:wrap;margin:1rem 0}
+  .rail button{background:rgba(255,246,221,.14);color:var(--cream);border-color:var(--trim)}
+  .rail button[aria-pressed="true"]{background:var(--trim);color:var(--ink)}
+  .demo{display:flex;gap:.45rem;justify-content:center;flex-wrap:wrap;margin-top:.7rem}
+  .demo button{background:var(--green);color:#fff}
+  .backdoor{position:absolute;top:.6rem;right:.6rem;background:transparent;color:var(--cream);border-color:var(--trim)}
+  body.sensible{background:#fff;color:#111}
+  body.sensible .lights,body.sensible .book,body.sensible .sword{display:none}
+  body.sensible .elf{background:#fff;border-color:#111;color:#111}
+  body.sensible .warmth{color:#111;text-shadow:none}
+  body.sensible h1{text-shadow:none}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body data-mode="annex">
+<div class="band" aria-hidden="true">SHELF ELF &middot; HACK-MAS</div>
+<main>
+  <button class="backdoor" id="backdoor" aria-label="Back door: reset hunt and settings">Back Door</button>
+  <div class="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <h1>Shelf Elf</h1>
+  <p class="tagline">Bah, humbug — now stop touching the artifacts. State the book.</p>
+
+  <div class="stage" aria-hidden="true">
+    <div class="book b1">910</div><div class="book b2">813</div><div class="book b3">523</div>
+    <div class="door"><div class="glow"></div>
+      <div class="number"><span id="door-label">the magic door</span><strong id="door-number">?</strong><span id="door-title">knock with a title</span></div>
+    </div>
+    <div class="sword"><div class="blade"></div><div class="hat"></div><div class="drift"></div></div>
+  </div>
+
+  <div class="warmth" id="warmth" aria-live="polite"></div>
+  <p class="elf" id="elf" aria-live="polite">Grumpy Caretaker on duty. What are we hunting? Speak the title or type it. Slowly. I am old, not deaf.</p>
+
+  <form id="hunt-form">
+    <label class="sr" for="entry">Book title, or a spine label near you</label>
+    <input id="entry" autocomplete="off" placeholder="Book title…">
+    <button type="submit" id="go">Knock</button>
+    <button type="button" id="speak">Speak</button>
+  </form>
+  <div class="demo" id="demo" aria-label="Demo shelf"></div>
+
+  <nav class="rail" aria-label="Sweater modes">
+    <button data-mode="annex" aria-pressed="true">Annex Artifact</button>
+    <button data-mode="overload" aria-pressed="false">Overload</button>
+    <button data-mode="plaid" aria-pressed="false">Plaid Librarian</button>
+    <button data-mode="grumpy" aria-pressed="false">Grumpy Caretaker</button>
+    <button data-mode="heist" aria-pressed="false">Naughty-List Heist</button>
+    <button id="sensible" aria-pressed="false">Sensible Sweater</button>
+  </nav>
+</main>
+<script>
+const elf=document.getElementById('elf'),warmthEl=document.getElementById('warmth'),
+entry=document.getElementById('entry'),go=document.getElementById('go');
+let target=null,targetTitle=null;
+function say(text){elf.textContent=text;
+  if('speechSynthesis' in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(text));}}
+async function post(path,body){const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});return r.json();}
+async function resolveTitle(title){
+  say('One moment. Consulting the catalogue, since apparently I work here now.');
+  const r=await post('/api/resolve',{title});
+  if(r.found){target=r.dewey;targetTitle=r.title;document.body.classList.add('open');document.body.classList.remove('found');
+    document.getElementById('door-number').textContent=r.deweyLabel;
+    document.getElementById('door-title').textContent=r.title+(r.author?' — '+r.author:'');
+    document.getElementById('door-label').textContent='dewey';
+    entry.value='';entry.placeholder='Read me a spine label near you…';go.textContent='Warmer?';
+    say(r.line+(r.note?' '+r.note:''));}
+  else{say(r.line);entry.placeholder='Call number from your catalogue…';go.textContent='Use this number';target='awaiting-number';}
+}
+async function huntStep(here){
+  const r=await post('/api/hunt',{target,here});
+  if(r.error){say('That is not a spine label I recognise. Numbers, please. I collect them.');return;}
+  warmthEl.textContent=r.band;
+  document.body.classList.toggle('warm',r.band==='TOASTY'||r.band==='BLAZING');
+  if(r.band==='FOUND'){document.body.classList.add('found');
+    post('/api/memory/hunt',{title:targetTitle,dewey:target});}
+  say(r.line);entry.value='';
+}
+document.getElementById('hunt-form').addEventListener('submit',async e=>{
+  e.preventDefault();const value=entry.value.trim();if(!value)return;
+  if(target==='awaiting-number'){target=Number(value.replace('/',''));document.body.classList.add('open');
+    document.getElementById('door-number').textContent=value;entry.value='';
+    entry.placeholder='Read me a spine label near you…';go.textContent='Warmer?';
+    say('Very well. Number accepted. Now read me a spine label near you.');return;}
+  if(target==null)await resolveTitle(value);else await huntStep(value);
+});
+document.getElementById('speak').addEventListener('click',()=>{
+  const Rec=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!Rec){say('This browser will not listen. Type it. The Deepgram connector will handle voice on the Sprite.');return;}
+  const rec=new Rec();rec.lang='en-US';rec.onresult=e=>{entry.value=e.results[0][0].transcript;
+    document.getElementById('hunt-form').requestSubmit();};rec.start();say('Listening. Speak up, the stacks are tall.');
+});
+document.getElementById('backdoor').addEventListener('click',()=>{
+  target=null;targetTitle=null;warmthEl.textContent='';document.body.classList.remove('open','found','warm');
+  document.getElementById('door-number').textContent='?';document.getElementById('door-title').textContent='knock with a title';
+  entry.placeholder='Book title…';go.textContent='Knock';say('Out the back door and in again. What are we hunting this time?');
+});
+document.querySelectorAll('.rail [data-mode]').forEach(btn=>btn.addEventListener('click',()=>{
+  document.body.dataset.mode=btn.dataset.mode;
+  document.querySelectorAll('.rail [data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+  say(btn.textContent+' sweater. '+(btn.dataset.mode==='grumpy'?'Finally, a sensible amount of misery.':'I shall pretend this is dignified.'));
+}));
+document.getElementById('sensible').addEventListener('click',e=>{
+  const on=document.body.classList.toggle('sensible');e.currentTarget.setAttribute('aria-pressed',String(on));
+  say(on?'Sensible Sweater. Large type, no nonsense. The guidance is unchanged.':'Back to the hideous one. As you wish.');
+});
+fetch('/api/demo-shelf').then(r=>r.json()).then(({books})=>{
+  const demo=document.getElementById('demo');
+  const label=document.createElement('span');label.textContent='Demo shelf:';demo.append(label);
+  books.slice(0,6).forEach(b=>{const btn=document.createElement('button');btn.type='button';btn.textContent=b.title;
+    btn.addEventListener('click',()=>resolveTitle(b.title));demo.append(btn);});
+});
+</script>
+</body>
+</html>
