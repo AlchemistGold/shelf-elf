@@ -22,15 +22,10 @@
   body[data-mode="plaid"]{--knit:#274156;--knit2:#6d1f2c}
   body[data-mode="grumpy"]{--knit:#3a332a;--knit2:#241f19;--trim:#cbbfa5}
   body[data-mode="heist"]{--knit:#111318;--knit2:#050607;--trim:#d7dde8}
-  .band{
-    text-align:center; padding:.55rem; letter-spacing:.35em; font-weight:bold;
-    color:var(--ink); background:repeating-linear-gradient(90deg,var(--trim) 0 26px,var(--green) 26px 52px,var(--cream) 52px 78px);
-    border-bottom:6px solid rgba(0,0,0,.35);
-  }
   main{max-width:860px;margin:0 auto;padding:1rem 1rem 3rem;text-align:center;position:relative}
   h1{font-size:clamp(2.4rem,8vw,4.5rem);margin:.4rem 0 0;text-shadow:3px 3px 0 rgba(0,0,0,.45)}
   .tagline{font-style:italic;margin:.9rem 0 1rem}
-  .lights{display:flex;justify-content:space-between;padding:0 .4rem}
+  .lights{display:flex;justify-content:space-between;padding:0 4.2rem 0 .4rem}
   .lights i{width:14px;height:14px;border-radius:50%;background:var(--gold);box-shadow:0 0 14px 5px rgba(255,207,77,.75)}
   .lights i:nth-child(3n){background:#ff5d5d;box-shadow:0 0 14px 5px rgba(255,93,93,.7)}
   .lights i:nth-child(3n+1){background:#6ee7a0;box-shadow:0 0 14px 5px rgba(110,231,160,.7)}
@@ -146,7 +141,7 @@
   #reset-code{flex:1 1 150px;max-width:220px;text-transform:uppercase}
   #reset-pin{flex:0 1 120px}
 
-  #menu-btn{position:fixed;top:4.7rem;right:.6rem;z-index:50;padding:.5rem;border-radius:14px;
+  #menu-btn{position:fixed;top:.6rem;right:.6rem;z-index:50;padding:.5rem;border-radius:14px;
     background:linear-gradient(180deg,#ffd95e,#f0b429);color:#2b1608;box-shadow:0 4px 0 rgba(0,0,0,.45)}
   #drawer{position:fixed;top:0;right:0;bottom:0;width:min(280px,82vw);z-index:49;padding:4.5rem 1.2rem 1.2rem;
     background:linear-gradient(180deg,#3a2410,#241505);border-left:6px solid var(--trim);
@@ -165,7 +160,6 @@
 </style>
 </head>
 <body data-mode="annex">
-<div class="band" aria-hidden="true">SHELF ELF &middot; HACK-MAS</div>
 <button type="button" id="menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 <nav id="drawer" aria-label="Shelf Elf menu" hidden>
   <p class="drawer-title">The Annex Register</p>
