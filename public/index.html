@@ -112,6 +112,24 @@
   #scan-video{width:100%;height:auto;display:block;border-radius:16px;border:4px solid var(--trim);background:#000}
   .scan-band{position:absolute;left:18%;right:18%;top:56%;height:22%;border:3px dashed var(--gold);border-radius:10px;pointer-events:none}
   #scan-status{font-size:1.05rem;min-height:1.4em}
+
+  /* stitched, labelled action buttons: icon + word, each its own colour */
+  .action-icon,.icon-btn,.rail button{flex-direction:column;gap:.18rem;min-width:66px;padding:.55rem .4rem .45rem;border-radius:16px;
+    border:3px solid rgba(0,0,0,.45);box-shadow:0 4px 0 rgba(0,0,0,.45),inset 0 0 0 2px rgba(255,255,255,.35);
+    transition:transform .12s,box-shadow .12s,filter .12s}
+  .action-icon:hover,.icon-btn:hover,.rail button:hover{transform:translateY(-2px);filter:brightness(1.07)}
+  .action-icon:active,.icon-btn:active,.rail button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.45)}
+  .cap{font-size:.72rem;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;line-height:1}
+  #go{background:linear-gradient(180deg,#ffd95e,#f0b429);color:#2b1608}
+  #speak{background:linear-gradient(180deg,#4ade80,#15803d);color:#06280f}
+  #scan{background:linear-gradient(180deg,#7dd3fc,#2563eb);color:#071a3a}
+  #backdoor{background:linear-gradient(180deg,#d6a05a,#8a5a2b);color:#2b1608}
+  #recall{background:linear-gradient(180deg,#d8b4fe,#7c3aed);color:#1e0a3a}
+  .rail button{min-width:74px}
+  .rail button[aria-pressed="true"]{box-shadow:0 4px 0 rgba(0,0,0,.45),0 0 0 3px var(--cream),inset 0 0 0 2px rgba(255,255,255,.4)}
+  form{align-items:stretch}
+  form input{flex:1 1 300px}
+  @media (max-width:560px){.action-icon,.icon-btn{min-width:58px}.rail button{min-width:62px}.cap{font-size:.64rem}}
 </style>
 </head>
 <body data-mode="annex">
@@ -155,11 +173,11 @@
     <label class="sr" for="entry">Book title, or a spine label near you</label>
     <input id="entry" autocomplete="off" placeholder="Book title…">
     <span class="row-label" aria-hidden="true">Search:</span>
-    <button type="submit" id="go" class="action-icon" aria-label="Knock" title="Knock"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M2 21h20"/><circle cx="13" cy="12" r="1" fill="currentColor"/><path d="M18.5 6.5a4 4 0 0 1 0 5M20.8 4.8a7 7 0 0 1 0 8.4"/></svg></button>
-    <button type="button" id="speak" class="action-icon" aria-label="Speak the title" title="Speak"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-    <button type="button" id="scan" class="action-icon" aria-label="Scan shelf with camera" title="Scan shelf"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
-    <button type="button" id="backdoor" class="icon-btn" aria-label="Back door: reset hunt" title="Back door: reset hunt"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 21V4a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v17" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M3 21h18" stroke="currentColor" stroke-width="2.4"/><circle cx="13.2" cy="12" r="1.6" fill="currentColor"/></svg></button>
-      <button type="button" id="recall" class="icon-btn" aria-label="Recall something similar from memory" title="Something like this"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5a8 8 0 1 1-1 6"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg></button>
+    <button type="submit" id="go" class="action-icon" aria-label="Knock" title="Knock"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M2 21h20"/><circle cx="13" cy="12" r="1" fill="currentColor"/><path d="M18.5 6.5a4 4 0 0 1 0 5M20.8 4.8a7 7 0 0 1 0 8.4"/></svg><span class="cap">Knock</span></button>
+    <button type="button" id="speak" class="action-icon" aria-label="Speak the title" title="Speak"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="cap">Speak</span></button>
+    <button type="button" id="scan" class="action-icon" aria-label="Scan shelf with camera" title="Scan shelf"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span class="cap">Scan</span></button>
+    <button type="button" id="backdoor" class="icon-btn" aria-label="Back door: reset hunt" title="Back door: reset hunt"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 21V4a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v17" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M3 21h18" stroke="currentColor" stroke-width="2.4"/><circle cx="13.2" cy="12" r="1.6" fill="currentColor"/></svg><span class="cap">Reset</span></button>
+      <button type="button" id="recall" class="icon-btn" aria-label="Recall something similar from memory" title="Something like this"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5a8 8 0 1 1-1 6"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg><span class="cap">Recall</span></button>
   </form>
   <section id="scanner" hidden aria-label="Camera shelf scanner">
     <p id="scan-status" aria-live="polite">Point the camera at spine labels. Hold steady.</p>
@@ -167,17 +185,17 @@
       <video id="scan-video" playsinline muted></video>
       <div class="scan-band" aria-hidden="true"></div>
     </div>
-    <button type="button" id="scan-stop" class="action-icon" aria-label="Stop scanning" title="Stop scanning"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg></button>
+    <button type="button" id="scan-stop" class="action-icon" aria-label="Stop scanning" title="Stop scanning"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg><span class="cap">Stop</span></button>
   </section>
 
   <nav class="rail" aria-label="Sweater modes">
     <span class="row-label" aria-hidden="true">Sweaters:</span>
-    <button data-mode="annex" data-name="Annex Artifact" aria-pressed="true" aria-label="Annex Artifact sweater" title="Annex Artifact"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2 4 4 .6-3 2.8.8 4.4L12 12.8 8.2 14.8 9 10.4 6 7.6 10 7z"/><path d="M5 21h14"/></svg></button>
-    <button data-mode="overload" data-name="Overload" aria-pressed="false" aria-label="Overload sweater" title="Overload"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg></button>
-    <button data-mode="plaid" data-name="Plaid Librarian" aria-pressed="false" aria-label="Plaid Librarian sweater" title="Plaid Librarian"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M4 15h16M9 4v16M15 4v16"/></svg></button>
-    <button data-mode="grumpy" data-name="Grumpy Caretaker" aria-pressed="false" aria-label="Grumpy Caretaker sweater" title="Grumpy Caretaker"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 10l3 1.5M16 10l-3 1.5M8.5 17a5 5 0 0 1 7 0"/></svg></button>
-    <button data-mode="heist" data-name="Naughty-List Heist" aria-pressed="false" aria-label="Naughty-List Heist sweater" title="Naughty-List Heist"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10c3-3 15-3 18 0-1 5-5 7-9 7S4 15 3 10z"/><circle cx="8.5" cy="11.5" r="1.4" fill="currentColor"/><circle cx="15.5" cy="11.5" r="1.4" fill="currentColor"/></svg></button>
-    <button id="sensible" aria-pressed="false" aria-label="Sensible Sweater: large type, no nonsense" title="Sensible Sweater"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4L3 8l3 3v9h12v-9l3-3-5-4a4 4 0 0 1-8 0z"/><path d="M6 15h12"/></svg></button>
+    <button data-mode="annex" data-name="Annex Artifact" aria-pressed="true" aria-label="Annex Artifact sweater" title="Annex Artifact"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2 4 4 .6-3 2.8.8 4.4L12 12.8 8.2 14.8 9 10.4 6 7.6 10 7z"/><path d="M5 21h14"/></svg><span class="cap">Annex</span></button>
+    <button data-mode="overload" data-name="Overload" aria-pressed="false" aria-label="Overload sweater" title="Overload"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg><span class="cap">Overload</span></button>
+    <button data-mode="plaid" data-name="Plaid Librarian" aria-pressed="false" aria-label="Plaid Librarian sweater" title="Plaid Librarian"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M4 15h16M9 4v16M15 4v16"/></svg><span class="cap">Plaid</span></button>
+    <button data-mode="grumpy" data-name="Grumpy Caretaker" aria-pressed="false" aria-label="Grumpy Caretaker sweater" title="Grumpy Caretaker"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 10l3 1.5M16 10l-3 1.5M8.5 17a5 5 0 0 1 7 0"/></svg><span class="cap">Grumpy</span></button>
+    <button data-mode="heist" data-name="Naughty-List Heist" aria-pressed="false" aria-label="Naughty-List Heist sweater" title="Naughty-List Heist"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10c3-3 15-3 18 0-1 5-5 7-9 7S4 15 3 10z"/><circle cx="8.5" cy="11.5" r="1.4" fill="currentColor"/><circle cx="15.5" cy="11.5" r="1.4" fill="currentColor"/></svg><span class="cap">Heist</span></button>
+    <button id="sensible" aria-pressed="false" aria-label="Sensible Sweater: large type, no nonsense" title="Sensible Sweater"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4L3 8l3 3v9h12v-9l3-3-5-4a4 4 0 0 1-8 0z"/><path d="M6 15h12"/></svg><span class="cap">Sensible</span></button>
   </nav>
   <div class="demo" id="demo" aria-label="Demo shelf"></div>
 </main>
