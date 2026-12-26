@@ -22,19 +22,119 @@ const GATEWAY_LIST_URL = process.env.SPRITES_GATEWAY_LIST_URL || 'http://sprite.
 const DEEPGRAM_GATEWAY_OVERRIDE = process.env.DEEPGRAM_GATEWAY_URL || '';
 const TTS_MODEL = process.env.SHELF_ELF_TTS_MODEL || 'aura-2-draco-en';
 const STT_MODEL = process.env.SHELF_ELF_STT_MODEL || 'nova-3';
-let deepgramGatewayCache = null;
-
-async function deepgramGateway() {
-  if (DEEPGRAM_GATEWAY_OVERRIDE) return DEEPGRAM_GATEWAY_OVERRIDE.replace(/\/$/, '');
-  if (deepgramGatewayCache) return deepgramGatewayCache;
+const gatewayCache = {};
+async function connectorGateway(provider, override) {
+  if (override) return override.replace(/\/$/, '');
+  if (gatewayCache[provider]) return gatewayCache[provider];
   const response = await fetch(GATEWAY_LIST_URL);
   if (!response.ok) throw new Error(`gateway list answered ${response.status}`);
   const data = await response.json();
   const connections = Array.isArray(data.connections) ? data.connections : [];
-  const deepgram = connections.find((c) => c.provider === 'deepgram' && c.gateway_base_url);
-  if (!deepgram) throw new Error('no Deepgram connector is granted to this Sprite');
-  deepgramGatewayCache = String(deepgram.gateway_base_url).replace(/\/$/, '');
-  return deepgramGatewayCache;
+  const conn = connections.find((c) => c.provider === provider && c.gateway_base_url);
+  if (!conn) throw new Error(`no ${provider} connector is granted to this Sprite`);
+  gatewayCache[provider] = String(conn.gateway_base_url).replace(/\/$/, '');
+  return gatewayCache[provider];
+}
+const deepgramGateway = () => connectorGateway('deepgram', DEEPGRAM_GATEWAY_OVERRIDE);
+
+// Pinecone is the elf's semantic memory, also through the connector
+// gateway: hunted books are embedded with Pinecone's hosted model and
+// stored in one index, so "something like that" recalls by meaning.
+// PINECONE_GATEWAY_URL overrides discovery (used in tests).
+const PINECONE_GATEWAY_OVERRIDE = process.env.PINECONE_GATEWAY_URL || '';
+const PINECONE_INDEX = process.env.SHELF_ELF_PINECONE_INDEX || 'shelf-elf-hunts';
+const EMBED_MODEL = 'multilingual-e5-large'; // 1024 dimensions
+let pineconeReady = null;
+
+async function pinecone(pathname, options = {}) {
+  const gateway = await connectorGateway('pinecone', PINECONE_GATEWAY_OVERRIDE);
+  const response = await fetch(`${gateway}${pathname}`, {
+    ...options,
+    headers: { 'content-type': 'application/json', ...(options.headers || {}) },
+  });
+  return response;
+}
+async function embed(texts, inputType) {
+  const response = await pinecone('/embed', {
+    method: 'POST',
+    body: JSON.stringify({
+      model: EMBED_MODEL,
+      inputs: texts.map((text) => ({ text })),
+      parameters: { input_type: inputType, truncate: 'END' },
+    }),
+  });
+  if (!response.ok) throw new Error(`Pinecone embed answered ${response.status}`);
+  const data = await response.json();
+  return data.data.map((d) => d.values);
+}
+async function ensurePineconeIndex() {
+  if (!pineconeReady) {
+    pineconeReady = (async () => {
+      const existing = await pinecone(`/indexes/${PINECONE_INDEX}`);
+      if (existing.status === 404) {
+        const created = await pinecone('/indexes', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: PINECONE_INDEX, dimension: 1024, metric: 'cosine',
+            spec: { serverless: { cloud: 'aws', region: 'us-east-1' } },
+          }),
+        });
+        if (!created.ok && created.status !== 409) {
+          throw new Error(`Pinecone index create answered ${created.status}`);
+        }
+      } else if (!existing.ok) {
+        throw new Error(`Pinecone index check answered ${existing.status}`);
+      }
+      // Seed the demo shelf once so recall has something to remember.
+      const memory = loadMemory();
+      if (!memory.pineconeSeeded) {
+        const texts = DEMO_SHELF.map((b) => `${b.title} by ${b.author}, Dewey ${b.dewey}`);
+        const vectors = await embed(texts, 'passage');
+        await pinecone(`/indexes/${PINECONE_INDEX}/vectors/upsert`, {
+          method: 'POST',
+          body: JSON.stringify({
+            vectors: DEMO_SHELF.map((b, i) => ({
+              id: `demo-${b.dewey}`, values: vectors[i],
+              metadata: { title: b.title, author: b.author, dewey: b.dewey, source: 'demo shelf' },
+            })),
+          }),
+        });
+        memory.pineconeSeeded = true;
+        saveMemory(memory);
+      }
+    })().catch((err) => { pineconeReady = null; throw err; });
+  }
+  return pineconeReady;
+}
+async function rememberHunt(hunt) {
+  await ensurePineconeIndex();
+  const text = `${hunt.title || 'unknown title'}${hunt.author ? ` by ${hunt.author}` : ''}, Dewey ${hunt.dewey}`;
+  const [values] = await embed([text], 'passage');
+  const response = await pinecone(`/indexes/${PINECONE_INDEX}/vectors/upsert`, {
+    method: 'POST',
+    body: JSON.stringify({
+      vectors: [{
+        id: `hunt-${Date.now()}`, values,
+        metadata: { title: String(hunt.title || ''), dewey: Number(hunt.dewey) || 0, source: 'hunt' },
+      }],
+    }),
+  });
+  if (!response.ok) throw new Error(`Pinecone upsert answered ${response.status}`);
+}
+async function recallSimilar(text, topK = 3) {
+  await ensurePineconeIndex();
+  const [values] = await embed([text], 'query');
+  const response = await pinecone(`/indexes/${PINECONE_INDEX}/query`, {
+    method: 'POST',
+    body: JSON.stringify({ vector: values, topK, includeMetadata: true }),
+  });
+  if (!response.ok) throw new Error(`Pinecone query answered ${response.status}`);
+  const data = await response.json();
+  return (data.matches || []).map((m) => ({
+    title: m.metadata?.title || '', author: m.metadata?.author || '',
+    dewey: m.metadata?.dewey ?? null, source: m.metadata?.source || '',
+    score: Math.round((m.score || 0) * 100) / 100,
+  }));
 }
 
 function loadMemory() {
@@ -136,7 +236,23 @@ const server = http.createServer(async (req, res) => {
       const memory = loadMemory();
       memory.hunts.push({ ...hunt, at: new Date().toISOString() });
       saveMemory(memory);
-      return sendJson(res, 200, { ok: true, hunts: memory.hunts.length });
+      let remembered = false;
+      try { await rememberHunt(hunt); remembered = true; } catch { /* local memory still holds it */ }
+      return sendJson(res, 200, { ok: true, hunts: memory.hunts.length, remembered });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/recall') {
+      const { text } = JSON.parse((await readBody(req)).toString('utf8') || '{}');
+      if (!text || !String(text).trim()) return sendJson(res, 400, { error: 'text is required' });
+      try {
+        const matches = await recallSimilar(String(text).trim());
+        const best = matches[0];
+        const line = best
+          ? `From memory, the closest thing to that is ${best.title}${best.author ? ` by ${best.author}` : ''}, shelved at ${best.dewey}. ${best.source === 'hunt' ? 'You hunted it yourself. I remember everything, unfortunately.' : 'It lives on my demo shelf.'}`
+          : 'My memory is empty. Hunt something first, then ask.';
+        return sendJson(res, 200, { matches, line });
+      } catch (err) {
+        return sendJson(res, 501, { error: `Pinecone memory unreachable: ${err.message}` });
+      }
     }
     if (req.method === 'POST' && url.pathname === '/api/speak') {
       const { text } = JSON.parse((await readBody(req)).toString('utf8') || '{}');

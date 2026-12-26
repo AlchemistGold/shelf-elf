@@ -159,6 +159,7 @@
     <button type="button" id="speak" class="action-icon" aria-label="Speak the title" title="Speak"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     <button type="button" id="scan" class="action-icon" aria-label="Scan shelf with camera" title="Scan shelf"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
     <button type="button" id="backdoor" class="icon-btn" aria-label="Back door: reset hunt" title="Back door: reset hunt"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 21V4a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v17" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M3 21h18" stroke="currentColor" stroke-width="2.4"/><circle cx="13.2" cy="12" r="1.6" fill="currentColor"/></svg></button>
+      <button type="button" id="recall" class="icon-btn" aria-label="Recall something similar from memory" title="Something like this"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5a8 8 0 1 1-1 6"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg></button>
   </form>
   <section id="scanner" hidden aria-label="Camera shelf scanner">
     <p id="scan-status" aria-live="polite">Point the camera at spine labels. Hold steady.</p>
@@ -268,6 +269,14 @@ document.getElementById('speak').addEventListener('click',async e=>{
     recorder.start();btn.classList.add('recording');btn.setAttribute('aria-label','Stop recording');btn.title='Stop';
     elf.textContent='Listening. Speak, then tap Stop. The stacks are tall.';
   }catch{say('No microphone, no listening. Type it.');}
+});
+document.getElementById('recall').addEventListener('click',async()=>{
+  const text=targetTitle||entry.value.trim();
+  if(!text){say('Recall what? Knock with a title first, then ask my memory.');return;}
+  elf.textContent='Rummaging in the memory stacks...';
+  try{const r=await post('/api/recall',{text});
+    say(r.line||'My memory is empty. Hunt something first, then ask.');}
+  catch{say('My memory is not connected. The catalogue will have to do.');}
 });
 document.getElementById('backdoor').addEventListener('click',()=>{
   target=null;targetTitle=null;warmthEl.textContent='';document.body.classList.remove('open','found','warm');

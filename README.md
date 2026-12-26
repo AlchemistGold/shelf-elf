@@ -51,3 +51,7 @@ No dependencies; Node 20 or newer.
   says so when a title lands in the 800s.
 - A built-in demo shelf of real books with real Dewey classes runs the
   full loop anywhere, for judges who are not standing in a library.
+
+## Semantic memory (Pinecone)
+
+Found books are embedded with Pinecone's hosted `multilingual-e5-large` model and stored in the `shelf-elf-hunts` index, reached through the Sprites connector gateway (key never enters the Sprite). The demo shelf seeds the index once. The recall button asks for the closest remembered book by meaning. Without the connector, hunts still record to local Sprite-disk memory.
