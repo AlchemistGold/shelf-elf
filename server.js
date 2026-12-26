@@ -168,12 +168,6 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/listen') {
       const audio = await readBody(req);
       if (!audio.length) return sendJson(res, 400, { error: 'audio body is required' });
-      const line = String(text).slice(0, 1000);
-      const cached = speakCache.get(line);
-      if (cached) {
-        res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': cached.length, 'x-shelf-elf-cache': 'hit' });
-        return res.end(cached);
-      }
       let gateway;
       try {
         gateway = await deepgramGateway();
