@@ -367,17 +367,18 @@ document.getElementById('speak').addEventListener('click',async e=>{
   }catch{say('No microphone, no listening. Type it.');}
 });
 function account(){try{return localStorage.getItem('shelfElfAccount')||'';}catch{return '';}}
-function showAccount(){const a=account();document.getElementById('account-label').textContent='Memory: '+(a||'guest');
+function accountName(){try{return localStorage.getItem('shelfElfAccountName')||'';}catch{return '';}}
+function showAccount(){const a=account();const label=a?(accountName()||a):'guest';document.getElementById('account-label').textContent='Memory: '+label;
   document.getElementById('join').querySelector('.cap').textContent=a?'Switch':'Join';
   document.getElementById('logout').hidden=!a;
-  document.getElementById('drawer-memory').textContent='Memory: '+(a||'guest');
+  document.getElementById('drawer-memory').textContent='Memory: '+label;
   document.getElementById('account-status').textContent=a
-    ?('Signed in as '+a+'. Recall searches your memory alone; your hunts are remembered under your name.')
+    ?('Signed in as '+label+'. Recall searches your memory alone; your hunts are remembered under your name.')
     :'Guest memory. Sign the register and your hunts remember themselves under your name alone.';}
 showAccount();
 fetch('/api/session').then(r=>r.json()).then(sess=>{
   if(sess.workos)document.getElementById('workos-login').hidden=false;
-  if(sess.account&&account()!==sess.account){try{localStorage.setItem('shelfElfAccount',sess.account);}catch{}showAccount();}
+  if(sess.account){try{localStorage.setItem('shelfElfAccount',sess.account);if(sess.name)localStorage.setItem('shelfElfAccountName',sess.name);}catch{}showAccount();}
 }).catch(()=>{});
 let recoveryTimer=null;
 function showRecoveryCode(text){const el=document.getElementById('account-status');el.textContent=text;
