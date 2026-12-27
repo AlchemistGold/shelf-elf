@@ -374,6 +374,9 @@ function showAccount(){const a=account();document.getElementById('account-label'
     ?('Signed in as '+a+'. Recall searches your memory alone; your hunts are remembered under your name.')
     :'Guest memory. Sign the register and your hunts remember themselves under your name alone.';}
 showAccount();
+let recoveryTimer=null;
+function showRecoveryCode(text){const el=document.getElementById('account-status');el.textContent=text;
+  clearTimeout(recoveryTimer);recoveryTimer=setTimeout(()=>{if(el.textContent===text)showAccount();},90000);}
 document.getElementById('join').addEventListener('click',async()=>{
   const name=document.getElementById('account-name').value.trim();
   const pin=document.getElementById('account-pin').value;
@@ -381,7 +384,7 @@ document.getElementById('join').addEventListener('click',async()=>{
   const r=await post('/api/account',{name,pin});
   if(r.ok){try{localStorage.setItem('shelfElfAccount',r.account);}catch{}
     document.getElementById('account-pin').value='';showAccount();
-    if(r.recoveryCode){document.getElementById('account-status').textContent='Registered, '+name+'. Write this recovery code down — it is shown once, and it is the only way back if you forget your PIN: '+r.recoveryCode;}
+    if(r.recoveryCode){showRecoveryCode('Registered, '+name+'. Write this recovery code down — it is shown once, and it is the only way back if you forget your PIN: '+r.recoveryCode);}
     else say('Welcome back, '+name+'. Your memory is where you left it. Mind the artifacts.');}
   else say(r.error||'The register refuses. Try again.');
 });
@@ -401,7 +404,7 @@ document.getElementById('reset-go').addEventListener('click',async()=>{
   const r=await post('/api/account/reset',{name,code,newPin});
   if(r.ok){try{localStorage.setItem('shelfElfAccount',r.account);}catch{}
     document.getElementById('reset-bar').hidden=true;showAccount();
-    document.getElementById('account-status').textContent='PIN reset, '+name+'. New recovery code, shown once — write it down: '+r.recoveryCode;}
+    showRecoveryCode('PIN reset, '+name+'. New recovery code, shown once — write it down: '+r.recoveryCode);}
   else say(r.error||'The register refuses.');
 });
 document.getElementById('new-code').addEventListener('click',async()=>{
@@ -410,7 +413,7 @@ document.getElementById('new-code').addEventListener('click',async()=>{
   if(!name||!pin){say('Name and PIN in the register row first. Then I issue a fresh code and the old one dies.');return;}
   const r=await post('/api/account/recovery',{name,pin});
   if(r.ok){document.getElementById('account-pin').value='';
-    document.getElementById('account-status').textContent='Fresh recovery code, '+name+', shown once — write it down. The old code is dead: '+r.recoveryCode;}
+    showRecoveryCode('Fresh recovery code, '+name+', shown once — write it down. The old code is dead: '+r.recoveryCode);}
   else say(r.error||'The register refuses.');
 });
 const drawer=document.getElementById('drawer'),menuBtn=document.getElementById('menu-btn');
@@ -419,6 +422,7 @@ function setDrawer(open){drawer.hidden=!open;menuBtn.setAttribute('aria-expanded
 menuBtn.addEventListener('click',()=>setDrawer(drawer.hidden));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')setDrawer(false);});
 async function showView(view){
+  if(view!=='account')showAccount();
   document.getElementById('view-hunt').hidden=view!=='hunt';
   document.getElementById('view-account').hidden=view!=='account';
   setDrawer(false);window.scrollTo(0,0);
