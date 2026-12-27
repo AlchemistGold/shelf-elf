@@ -421,7 +421,7 @@ const server = http.createServer(async (req, res) => {
       const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
       const state = b64url(crypto.randomBytes(16));
       const pending = signPayload({ verifier, state, exp: Date.now() + 10 * 60000 });
-      const authUrl = `${WORKOS_AUTHKIT_DOMAIN}/oauth2/authorize?` + new URLSearchParams({
+      const authUrl = 'https://api.workos.com/user_management/authorize?' + new URLSearchParams({
         client_id: WORKOS_CLIENT_ID, redirect_uri: WORKOS_REDIRECT_URI,
         response_type: 'code', provider: 'authkit', state,
         code_challenge: challenge, code_challenge_method: 'S256' });
