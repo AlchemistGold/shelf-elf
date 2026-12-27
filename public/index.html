@@ -498,8 +498,9 @@ async function scanFrame(){
   try{
     const {data}=await scanWorker.recognize(canvas);
     const {candidates}=await post('/api/scan',{text:data.text});
-    for(const [value,votes] of scanVotes)scanVotes.set(value,votes*0.8);
-    candidates.forEach((c,i)=>scanVotes.set(c,(scanVotes.get(c)||0)+(i===0?1.5:0.7)));
+    const seen=new Set(candidates);
+    for(const [value,votes] of scanVotes)scanVotes.set(value,votes*(seen.has(value)?0.8:0.5));
+    candidates.forEach((c,i)=>scanVotes.set(c,Math.min(2.2,(scanVotes.get(c)||0)+(i===0?1.5:0.7))));
     let best=null,bestVotes=0;
     for(const [value,votes] of scanVotes)if(votes>bestVotes){best=value;bestVotes=votes;}
     if(best!=null)scanStatus.textContent='Reading '+best+' ('+bestVotes.toFixed(1)+'/2.0)… hold steady.';
