@@ -348,6 +348,54 @@ async function resolveTitle(title) {
   return { found: false, source: 'open-library', title, candidates };
 }
 
+
+// WorkOS AuthKit optional sign-in, behind a flag. Name-and-PIN accounts
+// and guest memory keep working untouched; when SHELF_ELF_WORKOS=1 and a
+// client ID + AuthKit domain are configured, patrons may sign in through
+// AuthKit instead. The code exchange runs through the Sprites connector
+// gateway, so the WorkOS API key never enters this Sprite. The WorkOS
+// user ID becomes the Pinecone namespace key.
+const WORKOS_ENABLED = process.env.SHELF_ELF_WORKOS === '1';
+const WORKOS_CLIENT_ID = process.env.WORKOS_CLIENT_ID || '';
+const WORKOS_AUTHKIT_DOMAIN = (process.env.WORKOS_AUTHKIT_DOMAIN || '').replace(/\/$/, '');
+const WORKOS_REDIRECT_URI = process.env.WORKOS_REDIRECT_URI || 'https://shelf-elf-b6me6.sprites.app/auth/callback';
+const WORKOS_GATEWAY_OVERRIDE = process.env.WORKOS_GATEWAY_URL || '';
+const workosGateway = () => connectorGateway('workos', WORKOS_GATEWAY_OVERRIDE);
+const workosReady = () => WORKOS_ENABLED && WORKOS_CLIENT_ID && WORKOS_AUTHKIT_DOMAIN;
+let sessionSecret = process.env.SHELF_ELF_SESSION_SECRET || '';
+function getSessionSecret() {
+  if (sessionSecret) return sessionSecret;
+  const file = path.join(DATA_DIR, 'session-secret');
+  try { sessionSecret = fs.readFileSync(file, 'utf8').trim(); } catch { /* first run */ }
+  if (!sessionSecret) {
+    sessionSecret = crypto.randomBytes(32).toString('hex');
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(file, sessionSecret, { mode: 0o600 });
+  }
+  return sessionSecret;
+}
+const b64url = (buf) => Buffer.from(buf).toString('base64url');
+function signPayload(payload) {
+  const body = b64url(JSON.stringify(payload));
+  const sig = crypto.createHmac('sha256', getSessionSecret()).update(body).digest('base64url');
+  return `${body}.${sig}`;
+}
+function verifyPayload(token) {
+  if (!token || !token.includes('.')) return null;
+  const [body, sig] = token.split('.');
+  const expected = crypto.createHmac('sha256', getSessionSecret()).update(body).digest('base64url');
+  if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    return payload.exp && payload.exp < Date.now() ? null : payload;
+  } catch { return null; }
+}
+function readCookie(req, name) {
+  const match = String(req.headers.cookie || '').match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : '';
+}
+const cookieAttrs = 'Path=/; HttpOnly; Secure; SameSite=Lax';
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   try {
@@ -358,6 +406,55 @@ const server = http.createServer(async (req, res) => {
       const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
       return res.end(html);
+    }
+    if (req.method === 'GET' && url.pathname === '/api/session') {
+      const session = verifyPayload(readCookie(req, 'shelfElfSession'));
+      return sendJson(res, 200, { workos: Boolean(workosReady()),
+        account: session ? session.account : '', name: session ? session.name : '' });
+    }
+    if (req.method === 'GET' && url.pathname === '/auth/login') {
+      if (!workosReady()) { res.writeHead(404); return res.end('WorkOS sign-in is not enabled.'); }
+      const verifier = b64url(crypto.randomBytes(32));
+      const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+      const state = b64url(crypto.randomBytes(16));
+      const pending = signPayload({ verifier, state, exp: Date.now() + 10 * 60000 });
+      const authUrl = `${WORKOS_AUTHKIT_DOMAIN}/oauth2/authorize?` + new URLSearchParams({
+        client_id: WORKOS_CLIENT_ID, redirect_uri: WORKOS_REDIRECT_URI,
+        response_type: 'code', provider: 'authkit', state,
+        code_challenge: challenge, code_challenge_method: 'S256' });
+      res.writeHead(302, { location: authUrl,
+        'set-cookie': `shelfElfAuth=${encodeURIComponent(pending)}; ${cookieAttrs}; Max-Age=600` });
+      return res.end();
+    }
+    if (req.method === 'GET' && url.pathname === '/auth/callback') {
+      if (!workosReady()) { res.writeHead(404); return res.end('WorkOS sign-in is not enabled.'); }
+      const pending = verifyPayload(readCookie(req, 'shelfElfAuth'));
+      const code = url.searchParams.get('code') || '';
+      if (!pending || !code || pending.state !== url.searchParams.get('state')) {
+        res.writeHead(400); return res.end('Sign-in state did not match. Return to the elf and try again.');
+      }
+      const gateway = await workosGateway();
+      const response = await fetch(`${gateway}/user_management/authenticate`, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ client_id: WORKOS_CLIENT_ID,
+          grant_type: 'authorization_code', code, code_verifier: pending.verifier }),
+        signal: AbortSignal.timeout(8000) });
+      if (!response.ok) { res.writeHead(502); return res.end('WorkOS refused the sign-in. Return to the elf and try again.'); }
+      const data = await response.json();
+      const user = data.user || {};
+      if (!user.id) { res.writeHead(502); return res.end('WorkOS sent no user. Return to the elf and try again.'); }
+      const account = accountSlug(`workos-${user.id}`);
+      const name = [user.first_name, user.last_name].filter(Boolean).join(' ') || user.email || account;
+      const session = signPayload({ account, name, exp: Date.now() + 30 * 24 * 3600000 });
+      res.writeHead(302, { location: '/',
+        'set-cookie': [`shelfElfSession=${encodeURIComponent(session)}; ${cookieAttrs}; Max-Age=${30 * 24 * 3600}`,
+          `shelfElfAuth=; ${cookieAttrs}; Max-Age=0`] });
+      return res.end();
+    }
+    if (req.method === 'POST' && url.pathname === '/auth/logout') {
+      res.writeHead(200, { 'content-type': 'application/json',
+        'set-cookie': `shelfElfSession=; ${cookieAttrs}; Max-Age=0` });
+      return res.end(JSON.stringify({ ok: true }));
     }
     if (req.method === 'GET' && url.pathname === '/api/demo-shelf') {
       return sendJson(res, 200, { books: DEMO_SHELF });

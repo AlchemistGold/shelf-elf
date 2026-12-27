@@ -252,6 +252,7 @@
     <button type="button" id="logout" class="icon-btn" aria-label="Log out" title="Log out" hidden><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg><span class="cap">Log out</span></button>
     <button type="button" id="forgot" class="link-btn">Forgot PIN?</button>
     <button type="button" id="new-code" class="link-btn">New recovery code</button>
+    <a id="workos-login" class="link-btn" href="/auth/login" hidden>Sign in with WorkOS</a>
   </div>
   <div class="account-bar" id="reset-bar" hidden>
     <span class="row-label">Reset:</span>
@@ -374,6 +375,10 @@ function showAccount(){const a=account();document.getElementById('account-label'
     ?('Signed in as '+a+'. Recall searches your memory alone; your hunts are remembered under your name.')
     :'Guest memory. Sign the register and your hunts remember themselves under your name alone.';}
 showAccount();
+fetch('/api/session').then(r=>r.json()).then(sess=>{
+  if(sess.workos)document.getElementById('workos-login').hidden=false;
+  if(sess.account&&account()!==sess.account){try{localStorage.setItem('shelfElfAccount',sess.account);}catch{}showAccount();}
+}).catch(()=>{});
 let recoveryTimer=null;
 function showRecoveryCode(text){const el=document.getElementById('account-status');el.textContent=text;
   clearTimeout(recoveryTimer);recoveryTimer=setTimeout(()=>{if(el.textContent===text)showAccount();},90000);}

@@ -79,3 +79,14 @@ connector gateway — list and download only, token never on the Sprite —
 and hunts by that library's rules: sequence first, then numeric order.
 Edit the document in Box, tap Reload in the menu, and the elf follows
 the new rules. Without Box, standard Dewey rules apply.
+
+## Optional WorkOS sign-in
+
+Name-and-PIN accounts and guest memory work with no configuration. Set
+`SHELF_ELF_WORKOS=1`, `WORKOS_CLIENT_ID`, and `WORKOS_AUTHKIT_DOMAIN`
+on the Sprite and add the WorkOS connector (name prefix `shelf-elf`)
+to offer AuthKit sign-in beside the register. The code exchange runs
+through the Sprites connector gateway, so the WorkOS API key never
+enters the Sprite; the WorkOS user ID becomes the Pinecone namespace
+key. Register the redirect URI
+`https://shelf-elf-b6me6.sprites.app/auth/callback` in WorkOS.
