@@ -41,14 +41,14 @@ const DEEPGRAM_GATEWAY_OVERRIDE = process.env.DEEPGRAM_GATEWAY_URL || '';
 const TTS_MODEL = process.env.SHELF_ELF_TTS_MODEL || 'aura-2-draco-en';
 const STT_MODEL = process.env.SHELF_ELF_STT_MODEL || 'nova-3';
 const gatewayCache = {};
-async function connectorGateway(provider, override) {
+async function connectorGateway(provider, override, match) {
   if (override) return override.replace(/\/$/, '');
   if (gatewayCache[provider]) return gatewayCache[provider];
   const response = await fetch(GATEWAY_LIST_URL, { signal: AbortSignal.timeout(5000) });
   if (!response.ok) throw new Error(`gateway list answered ${response.status}`);
   const data = await response.json();
   const connections = Array.isArray(data.connections) ? data.connections : [];
-  const conn = connections.find((c) => c.provider === provider && c.gateway_base_url);
+  const conn = connections.find((c) => c.gateway_base_url && (match ? match(c) : c.provider === provider));
   if (!conn) throw new Error(`no ${provider} connector is granted to this Sprite`);
   gatewayCache[provider] = String(conn.gateway_base_url).replace(/\/$/, '');
   return gatewayCache[provider];
@@ -360,7 +360,10 @@ const WORKOS_CLIENT_ID = process.env.WORKOS_CLIENT_ID || '';
 const WORKOS_AUTHKIT_DOMAIN = (process.env.WORKOS_AUTHKIT_DOMAIN || '').replace(/\/$/, '');
 const WORKOS_REDIRECT_URI = process.env.WORKOS_REDIRECT_URI || 'https://shelf-elf-b6me6.sprites.app/auth/callback';
 const WORKOS_GATEWAY_OVERRIDE = process.env.WORKOS_GATEWAY_URL || '';
-const workosGateway = () => connectorGateway('workos', WORKOS_GATEWAY_OVERRIDE);
+// WorkOS is not a built-in Sprites provider; it arrives as a Custom API
+// connector, so match it by upstream host (or a future built-in provider).
+const workosGateway = () => connectorGateway('workos', WORKOS_GATEWAY_OVERRIDE,
+  (c) => c.provider === 'workos' || c.upstream_host === 'api.workos.com' || c.base_api_url === 'https://api.workos.com');
 const workosReady = () => WORKOS_ENABLED && WORKOS_CLIENT_ID && WORKOS_AUTHKIT_DOMAIN;
 let sessionSecret = process.env.SHELF_ELF_SESSION_SECRET || '';
 function getSessionSecret() {
