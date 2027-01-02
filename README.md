@@ -43,6 +43,26 @@ npm start   # http://localhost:8080
 
 No dependencies; Node 20 or newer.
 
+## Deploy (Fly.io Sprites)
+
+The demo runs on a Sprite named `shelf-elf`, serving port 8080. The
+Sprite's URL routes to the service named `http`, and that service must
+be registered with a start command — a service with an endpoint but no
+command wakes the machine and serves nothing. From a machine with the
+Fly CLI, with the app checked out at `~/shelf-elf` on the Sprite:
+
+```sh
+fly sprites services register -s shelf-elf http --port 8080 \
+  --cwd /home/sprite/shelf-elf -- node server.js
+```
+
+Registration replaces any existing `http` service and keeps the public
+URL routed to it. Restart defaults to always, so the elf comes back on
+its own after the Sprite suspends and wakes. Verify with
+`fly sprites services list -s shelf-elf` (the COMMAND column should
+show `node server.js`) and by loading the public URL cold, after the
+Sprite has gone idle.
+
 ## Honest limits
 
 - Dewey distance is shelf order, not physical distance; warmth words say
